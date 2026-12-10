@@ -1,0 +1,174 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { AppState, DoseLog, Medication, NewReading, Profile, Reading, Regimen, Settings, UserData } from './types';
+import { nowIso, uid } from '../utils';
+
+const STORAGE_KEY = 'medanalytics:v1';
+
+function detectLanguage(): string {
+  const nav = (typeof navigator !== 'undefined' && navigator.language) || 'en';
+  return nav.split('-')[0];
+}
+
+const defaultState = (): AppState => ({
+  version: 1,
+  settings: {
+    theme: 'system',
+    language: detectLanguage(),
+    weightUnit: 'kg',
+    heightUnit: 'cm',
+    glucoseUnit: 'mgdl',
+  },
+  activeUserId: null,
+  users: {},
+});
+
+function load(): AppState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaultState();
+    const parsed = JSON.parse(raw) as AppState;
+    return { ...defaultState(), ...parsed, settings: { ...defaultState().settings, ...parsed.settings } };
+  } catch {
+    return defaultState();
+  }
+}
+
+type Updater = (u: UserData) => UserData;
+
+interface Ctx {
+  state: AppState;
+  settings: Settings;
+  user: UserData | null;
+  setSettings: (patch: Partial<Settings>) => void;
+  createProfile: (p: Omit<Profile, 'id' | 'createdAt'>) => void;
+  updateProfile: (patch: Partial<Profile>) => void;
+  switchUser: (id: string | null) => void;
+  deleteUser: (id: string) => void;
+  addReading: (r: NewReading) => void;
+  updateReading: (r: Reading) => void;
+  deleteReading: (id: string) => void;
+  addMedication: (m: Omit<Medication, 'id' | 'createdAt'>) => void;
+  updateMedication: (id: string, patch: Partial<Medication>) => void;
+  changeDose: (medId: string, r: Omit<Regimen, 'id'>) => void;
+  updateRegimen: (medId: string, r: Regimen) => void;
+  deleteRegimen: (medId: string, regimenId: string) => void;
+  deleteMedication: (id: string) => void;
+  logDose: (l: Omit<DoseLog, 'id' | 'recordedAt'>) => void;
+  deleteLog: (id: string) => void;
+  replaceUserData: (d: UserData) => void;
+}
+
+const AppContext = createContext<Ctx | null>(null);
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<AppState>(load);
+
+  // Persist on every change.
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      /* storage full or unavailable */
+    }
+  }, [state]);
+
+  // Real-time sync between tabs / windows on the same device.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        try {
+          setState(JSON.parse(e.newValue));
+        } catch {
+          /* ignore */
+        }
+      }
+    };
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, []);
+
+  const updateUser = useCallback((fn: Updater) => {
+    setState((s) => {
+      if (!s.activeUserId || !s.users[s.activeUserId]) return s;
+      return { ...s, users: { ...s.users, [s.activeUserId]: fn(s.users[s.activeUserId]) } };
+    });
+  }, []);
+
+  const value = useMemo<Ctx>(() => {
+    const user = state.activeUserId ? state.users[state.activeUserId] ?? null : null;
+    const mapMed = (id: string, fn: (m: Medication) => Medication) =>
+      updateUser((u) => ({ ...u, medications: u.medications.map((m) => (m.id === id ? fn(m) : m)) }));
+
+    return {
+      state,
+      settings: state.settings,
+      user,
+      setSettings: (patch) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } })),
+      createProfile: (p) =>
+        setState((s) => {
+          const id = uid();
+          const profile: Profile = { ...p, id, createdAt: nowIso() };
+          return {
+            ...s,
+            activeUserId: id,
+            users: { ...s.users, [id]: { profile, readings: [], medications: [], doseLogs: [] } },
+          };
+        }),
+      updateProfile: (patch) => updateUser((u) => ({ ...u, profile: { ...u.profile, ...patch } })),
+      switchUser: (id) => setState((s) => ({ ...s, activeUserId: id })),
+      deleteUser: (id) =>
+        setState((s) => {
+          const users = { ...s.users };
+          delete users[id];
+          return { ...s, users, activeUserId: s.activeUserId === id ? null : s.activeUserId };
+        }),
+      addReading: (r) => updateUser((u) => ({ ...u, readings: [...u.readings, { ...r, id: uid() } as Reading] })),
+      updateReading: (r) => updateUser((u) => ({ ...u, readings: u.readings.map((x) => (x.id === r.id ? r : x)) })),
+      deleteReading: (id) => updateUser((u) => ({ ...u, readings: u.readings.filter((x) => x.id !== id) })),
+      addMedication: (m) =>
+        updateUser((u) => ({ ...u, medications: [...u.medications, { ...m, id: uid(), createdAt: nowIso() }] })),
+      updateMedication: (id, patch) => mapMed(id, (m) => ({ ...m, ...patch })),
+      changeDose: (medId, r) => mapMed(medId, (m) => ({ ...m, regimens: [...m.regimens, { ...r, id: uid() }] })),
+      updateRegimen: (medId, r) =>
+        mapMed(medId, (m) => ({ ...m, regimens: m.regimens.map((x) => (x.id === r.id ? r : x)) })),
+      deleteRegimen: (medId, regimenId) =>
+        mapMed(medId, (m) =>
+          m.regimens.length <= 1 ? m : { ...m, regimens: m.regimens.filter((x) => x.id !== regimenId) },
+        ),
+      deleteMedication: (id) =>
+        updateUser((u) => ({
+          ...u,
+          medications: u.medications.filter((m) => m.id !== id),
+          doseLogs: u.doseLogs.filter((l) => l.medicationId !== id),
+        })),
+      logDose: (l) =>
+        updateUser((u) => {
+          // One log per scheduled slot: replace an existing one.
+          const others = l.scheduledFor
+            ? u.doseLogs.filter(
+                (x) =>
+                  !(x.medicationId === l.medicationId && x.scheduledFor && +new Date(x.scheduledFor) === +new Date(l.scheduledFor!)),
+              )
+            : u.doseLogs;
+          return { ...u, doseLogs: [...others, { ...l, id: uid(), recordedAt: nowIso() }] };
+        }),
+      deleteLog: (id) => updateUser((u) => ({ ...u, doseLogs: u.doseLogs.filter((l) => l.id !== id) })),
+      replaceUserData: (d) => updateUser((u) => ({ ...d, profile: { ...d.profile, id: u.profile.id } })),
+    };
+  }, [state, updateUser]);
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
+
+export function useApp() {
+  const ctx = useContext(AppContext);
+  if (!ctx) throw new Error('useApp must be used within AppProvider');
+  return ctx;
+}
+
+/** The active user (components using this are only rendered once a profile exists). */
+export function useUser(): UserData {
+  const { user } = useApp();
+  if (!user) throw new Error('No active user');
+  return user;
+}
