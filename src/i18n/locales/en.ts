@@ -399,6 +399,14 @@ const en = {
   'weight.bmiAuto': "calculated automatically",
   'weight.heightForBmi': "needed to calculate BMI",
   'weight.needHeight': "Add your height once and BMI is calculated automatically every time you enter a weight.",
+  'med.backfill': "Mark all {n} doses from the start date until now as taken",
+  'med.backfillPast': "Mark all {n} doses from the start date to the stop date as taken",
+  'med.backfillHint': "You can then mark any missed doses as not taken in the dose calendar.",
+  'med.backfillNote': "Marked taken when the medicine was added",
+  'med.calendar': "Dose calendar",
+  'med.calendarHint': "Tap a dose to change it: taken → not taken → not recorded.",
+  'med.earlier': "Earlier",
+  'med.later': "Later",
 };
 
 export default en;

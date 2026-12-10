@@ -400,6 +400,14 @@ const ja: Partial<Dict> = {
   'weight.bmiAuto': "自動計算",
   'weight.heightForBmi': "BMI の計算に必要",
   'weight.needHeight': "身長を一度入力すると、体重を入力するたびに BMI が自動で計算されます。",
+  'med.backfill': "開始日から現在までの {n} 回分をすべて服用済みにする",
+  'med.backfillPast': "開始日から中止日までの {n} 回分をすべて服用済みにする",
+  'med.backfillHint': "その後、服用カレンダーで飲み忘れた回を未服用にできます。",
+  'med.backfillNote': "薬の追加時に服用済みとして記録",
+  'med.calendar': "服用カレンダー",
+  'med.calendarHint': "回をタップすると変更できます：服用済み → 未服用 → 未記録。",
+  'med.earlier': "前へ",
+  'med.later': "次へ",
 };
 
 export default ja;

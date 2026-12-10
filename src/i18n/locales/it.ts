@@ -400,6 +400,14 @@ const it: Partial<Dict> = {
   'weight.bmiAuto': "calcolato automaticamente",
   'weight.heightForBmi': "serve per calcolare il BMI",
   'weight.needHeight': "Inserisci l'altezza una volta e il BMI verrà calcolato automaticamente a ogni nuovo peso.",
+  'med.backfill': "Segna tutte le {n} dosi dalla data di inizio a oggi come assunte",
+  'med.backfillPast': "Segna tutte le {n} dosi dalla data di inizio a quella di sospensione come assunte",
+  'med.backfillHint': "Poi puoi segnare come non assunte le dosi saltate nel calendario delle dosi.",
+  'med.backfillNote': "Segnata come assunta all'aggiunta del farmaco",
+  'med.calendar': "Calendario delle dosi",
+  'med.calendarHint': "Tocca una dose per cambiarla: assunta → non assunta → non registrata.",
+  'med.earlier': "Precedenti",
+  'med.later': "Successive",
 };
 
 export default it;

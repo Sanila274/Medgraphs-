@@ -400,6 +400,14 @@ const zh: Partial<Dict> = {
   'weight.bmiAuto': "自动计算",
   'weight.heightForBmi': "用于计算 BMI",
   'weight.needHeight': "只需填写一次身高，之后每次输入体重时都会自动计算 BMI。",
+  'med.backfill': "将从开始日期到现在的全部 {n} 次剂量标记为已服用",
+  'med.backfillPast': "将从开始日期到停药日期的全部 {n} 次剂量标记为已服用",
+  'med.backfillHint': "之后可以在服药日历中把漏服的剂量标记为未服用。",
+  'med.backfillNote': "添加药物时标记为已服用",
+  'med.calendar': "服药日历",
+  'med.calendarHint': "点击某次剂量进行更改：已服用 → 未服用 → 未记录。",
+  'med.earlier': "更早",
+  'med.later': "更晚",
 };
 
 export default zh;

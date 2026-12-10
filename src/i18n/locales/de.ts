@@ -400,6 +400,14 @@ const de: Partial<Dict> = {
   'weight.bmiAuto': "automatisch berechnet",
   'weight.heightForBmi': "zur Berechnung des BMI",
   'weight.needHeight': "Geben Sie Ihre Größe einmal ein, dann wird der BMI bei jeder Gewichtseingabe automatisch berechnet.",
+  'med.backfill': "Alle {n} Dosen vom Startdatum bis jetzt als eingenommen markieren",
+  'med.backfillPast': "Alle {n} Dosen vom Startdatum bis zum Absetzdatum als eingenommen markieren",
+  'med.backfillHint': "Danach können Sie vergessene Dosen im Dosiskalender als nicht eingenommen markieren.",
+  'med.backfillNote': "Beim Hinzufügen des Medikaments als eingenommen markiert",
+  'med.calendar': "Dosiskalender",
+  'med.calendarHint': "Tippen Sie auf eine Dosis, um sie zu ändern: eingenommen → nicht eingenommen → nicht erfasst.",
+  'med.earlier': "Früher",
+  'med.later': "Später",
 };
 
 export default de;

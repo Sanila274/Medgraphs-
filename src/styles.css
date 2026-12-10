@@ -1274,3 +1274,57 @@ table.table {
 .bmi-preview b {
   font-size: 1.15rem;
 }
+
+/* Medication dose calendar */
+.dose-cal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dose-cal-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dose-cal-day {
+  width: 110px;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+.dose-cal-slots {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dose-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.dose-chip .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+.dose-chip.taken {
+  background: var(--success-soft);
+  border-color: transparent;
+  color: var(--success);
+  font-weight: 600;
+}
+.dose-chip.missed {
+  background: var(--danger-soft);
+  border-color: transparent;
+  color: var(--danger);
+  font-weight: 600;
+}

@@ -400,6 +400,14 @@ const fr: Partial<Dict> = {
   'weight.bmiAuto': "calculé automatiquement",
   'weight.heightForBmi': "nécessaire pour calculer l'IMC",
   'weight.needHeight': "Indiquez votre taille une fois et l'IMC sera calculé automatiquement à chaque saisie du poids.",
+  'med.backfill': "Marquer les {n} prises depuis la date de début jusqu'à maintenant comme prises",
+  'med.backfillPast': "Marquer les {n} prises de la date de début à la date d'arrêt comme prises",
+  'med.backfillHint': "Vous pourrez ensuite marquer les prises oubliées comme non prises dans le calendrier des prises.",
+  'med.backfillNote': "Marquée comme prise lors de l'ajout du médicament",
+  'med.calendar': "Calendrier des prises",
+  'med.calendarHint': "Touchez une prise pour la modifier : prise → non prise → non enregistrée.",
+  'med.earlier': "Plus tôt",
+  'med.later': "Plus tard",
 };
 
 export default fr;

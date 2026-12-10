@@ -400,6 +400,14 @@ const pt: Partial<Dict> = {
   'weight.bmiAuto': "calculado automaticamente",
   'weight.heightForBmi': "necessária para calcular o IMC",
   'weight.needHeight': "Informe sua altura uma vez e o IMC será calculado automaticamente sempre que você registrar o peso.",
+  'med.backfill': "Marcar todas as {n} doses desde a data de início até agora como tomadas",
+  'med.backfillPast': "Marcar todas as {n} doses desde a data de início até a data de suspensão como tomadas",
+  'med.backfillHint': "Depois você pode marcar as doses esquecidas como não tomadas no calendário de doses.",
+  'med.backfillNote': "Marcada como tomada ao adicionar o medicamento",
+  'med.calendar': "Calendário de doses",
+  'med.calendarHint': "Toque numa dose para alterá-la: tomada → não tomada → não registrada.",
+  'med.earlier': "Anteriores",
+  'med.later': "Posteriores",
 };
 
 export default pt;

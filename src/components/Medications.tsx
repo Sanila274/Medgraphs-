@@ -10,6 +10,8 @@ import {
   dailyDose,
   minutesLate,
   regimenAt,
+  slotsBetween,
+  slotsForDay,
   slotsForDayAll,
   sortedRegimens,
   type Slot,
@@ -221,7 +223,8 @@ function RegimenFields({
 export function MedicationModal({ existing, past, onClose }: { existing?: Medication; past?: boolean; onClose: () => void }) {
   const { t } = useI18n();
   const user = useUser();
-  const { addMedication, updateMedication } = useApp();
+  const { addMedication, updateMedication, addDoseLogs } = useApp();
+  const [backfill, setBackfill] = useState(true);
   const [name, setName] = useState(existing?.name ?? '');
   const [color, setColor] = useState(existing?.color ?? MED_COLORS[user.medications.length % MED_COLORS.length]);
   const [notes, setNotes] = useState(existing?.notes ?? '');
@@ -238,13 +241,27 @@ export function MedicationModal({ existing, past, onClose }: { existing?: Medica
     (existing || (dose !== '' && Number(dose) > 0)) &&
     (!isPast || existing || +new Date(fromLocalInput(stopOn)) > +new Date(fromLocalInput(start)));
 
+  // Doses already due between the start date and now (or the stop date) can be recorded as taken in one step.
+  const draft: Medication | null =
+    !existing && Number(dose) > 0
+      ? {
+          id: 'draft',
+          name,
+          color,
+          createdAt: '',
+          regimens: [{ id: 'draft-r', effectiveFrom: fromLocalInput(start), dose: Number(dose), unit, frequency: freq, times: [...times].sort() }],
+        }
+      : null;
+  const backfillEnd = isPast ? new Date(Math.min(+new Date(fromLocalInput(stopOn)), Date.now())) : new Date();
+  const pastSlots = draft ? slotsBetween(draft, new Date(fromLocalInput(start)), backfillEnd, []) : [];
+
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (!valid) return;
     if (existing) {
       updateMedication(existing.id, { name: name.trim(), color, notes: notes.trim() || undefined });
     } else {
-      addMedication({
+      const id = addMedication({
         name: name.trim(),
         color,
         notes: notes.trim() || undefined,
@@ -260,6 +277,22 @@ export function MedicationModal({ existing, past, onClose }: { existing?: Medica
           },
         ],
       });
+      if (backfill && pastSlots.length) {
+        addDoseLogs(
+          pastSlots.map((s) => ({
+            medicationId: id,
+            scheduledFor: s.time.toISOString(),
+            status: 'taken' as const,
+            takenAt: s.time.toISOString(),
+            dose: s.regimen.dose,
+            unit: s.regimen.unit,
+            note: t('med.backfillNote'),
+          })),
+        );
+        toast(t('past.bulkDone', { n: pastSlots.length }));
+        onClose();
+        return;
+      }
     }
     toast(t('settings.saved'));
     onClose();
@@ -294,6 +327,18 @@ export function MedicationModal({ existing, past, onClose }: { existing?: Medica
               {t('past.isPastMed')}
             </label>
             {isPast && <DateTimeField label={t('past.stoppedOn')} value={stopOn} onChange={setStopOn} />}
+            {pastSlots.length > 0 && (
+              <div className="notice" style={{ margin: 0 }}>
+                <label className="check" style={{ alignItems: 'flex-start' }}>
+                  <input type="checkbox" checked={backfill} onChange={(e) => setBackfill(e.target.checked)} />
+                  <span>
+                    <b>{t(isPast ? 'med.backfillPast' : 'med.backfill', { n: pastSlots.length })}</b>
+                    <br />
+                    <span className="faint">{t('med.backfillHint')}</span>
+                  </span>
+                </label>
+              </div>
+            )}
           </>
         )}
         <div className="field">
@@ -614,6 +659,7 @@ function MedicationDetail({ med }: { med: Medication }) {
             ))}
           </div>
         </div>
+        <DoseCalendar med={med} />
         <div>
           <h3 style={{ marginBottom: 10 }}>{t('med.doseLog')}</h3>
           {logs.length ? (
@@ -661,6 +707,73 @@ function MedicationDetail({ med }: { med: Medication }) {
             <p className="faint">{t('common.noData')}</p>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Day-by-day grid of a medication's scheduled doses. Tapping a dose cycles it
+ * taken → not taken → not recorded, so single missed doses can be fixed after
+ * marking a whole period as taken.
+ */
+function DoseCalendar({ med }: { med: Medication }) {
+  const { t, fmtDate, fmtTime } = useI18n();
+  const user = useUser();
+  const { logDose, deleteLog } = useApp();
+  const now = useNow(60000);
+  const DAYS = 14;
+  const [page, setPage] = useState(0);
+  const first = startOfDay(new Date(sortedRegimens(med)[0].effectiveFrom));
+  const lastDay = startOfDay(med.stoppedAt && +new Date(med.stoppedAt) < +now ? new Date(med.stoppedAt) : now);
+  const end = addDays(lastDay, -page * DAYS);
+  const days: Date[] = [];
+  for (let d = end; +d >= +first && days.length < DAYS; d = addDays(d, -1)) days.push(d);
+  const hasEarlier = days.length === DAYS && +addDays(days.at(-1)!, -1) >= +first;
+  const rows = days.map((d) => ({ d, slots: slotsForDay(med, d, user.doseLogs).filter((s) => +s.time <= +now && (!med.stoppedAt || +s.time <= +new Date(med.stoppedAt))) })).filter((r) => r.slots.length);
+
+  const cycle = (s: Slot) => {
+    const base = { medicationId: med.id, scheduledFor: s.time.toISOString(), dose: s.regimen.dose, unit: s.regimen.unit };
+    if (!s.log) logDose({ ...base, status: 'taken', takenAt: s.time.toISOString() });
+    else if (s.log.status === 'taken') logDose({ ...base, status: 'missed' });
+    else deleteLog(s.log.id);
+  };
+
+  if (!rows.length && page === 0) return null;
+  return (
+    <div>
+      <div className="card-head" style={{ marginBottom: 6 }}>
+        <h3>{t('med.calendar')}</h3>
+        <div className="row" style={{ gap: 6 }}>
+          <button className="btn sm" disabled={!hasEarlier} onClick={() => setPage((p) => p + 1)} aria-label={t('med.earlier')}>
+            ‹ {t('med.earlier')}
+          </button>
+          <button className="btn sm" disabled={page === 0} onClick={() => setPage((p) => p - 1)} aria-label={t('med.later')}>
+            {t('med.later')} ›
+          </button>
+        </div>
+      </div>
+      <p className="faint" style={{ marginTop: 0 }}>
+        {t('med.calendarHint')}
+      </p>
+      <div className="dose-cal">
+        {rows.map(({ d, slots }) => (
+          <div className="dose-cal-row" key={+d}>
+            <span className="dose-cal-day">{fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+            <div className="dose-cal-slots">
+              {slots.map((s) => {
+                const st = s.log?.status ?? 'none';
+                const label = `${fmtTime(s.time)} · ${t(st === 'taken' ? 'med.taken' : st === 'missed' ? 'med.missed' : 'med.unrecorded')}`;
+                return (
+                  <button key={+s.time} type="button" className={`dose-chip ${st}`} onClick={() => cycle(s)} title={label} aria-label={label}>
+                    {st === 'taken' ? <IconCheck size={13} /> : st === 'missed' ? <IconX size={13} /> : <span className="dot" />}
+                    {fmtTime(s.time)}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
