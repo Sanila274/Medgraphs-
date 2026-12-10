@@ -1,0 +1,130 @@
+import type { DoseLog, Medication, Reading, UserData } from './types';
+import { slotsForDay } from './medication';
+import { addDays, startOfDay, uid } from '../utils';
+
+/** Deterministic pseudo-random generator so the sample looks the same each time. */
+function rng(seed: number) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+}
+
+/** 90 days of realistic sample data: an amlodipine dose increase lowers blood pressure. */
+export function sampleData(base: UserData): UserData {
+  const r = rng(42);
+  const today = startOfDay(new Date());
+  const start = addDays(today, -90);
+  const readings: Reading[] = [];
+  const doseChange = addDays(today, -45);
+
+  for (let i = 0; i <= 90; i++) {
+    const day = addDays(start, i);
+    const afterChange = day >= doseChange;
+    const trend = afterChange ? Math.min(1, (i - 45) / 14) : 0;
+    const at = (h: number, m: number) => {
+      const d = new Date(day);
+      d.setHours(h, m + Math.floor(r() * 20));
+      return d;
+    };
+    if (at(7, 30) > new Date()) break;
+    // Morning BP + pulse
+    const sys = Math.round(142 - 14 * trend + (r() - 0.5) * 10);
+    const dia = Math.round(91 - 8 * trend + (r() - 0.5) * 7);
+    const pulse = Math.round(76 - 3 * trend + (r() - 0.5) * 10);
+    const t1 = at(7, 30).toISOString();
+    readings.push({ id: uid(), kind: 'bloodPressure', takenAt: t1, systolic: sys, diastolic: dia, pulse });
+    readings.push({ id: uid(), kind: 'heartRate', takenAt: t1, bpm: pulse });
+    // Fasting glucose every 2 days, post-meal on others
+    if (i % 2 === 0) readings.push({ id: uid(), kind: 'bloodSugar', takenAt: at(7, 0).toISOString(), mgdl: Math.round(98 + (r() - 0.5) * 16), context: 'fasting' });
+    else readings.push({ id: uid(), kind: 'bloodSugar', takenAt: at(14, 0).toISOString(), mgdl: Math.round(132 + (r() - 0.5) * 30), context: 'afterMeal' });
+    // Weekly weight
+    if (i % 7 === 0) readings.push({ id: uid(), kind: 'weight', takenAt: at(7, 10).toISOString(), kg: Math.round((76 - i * 0.03 + (r() - 0.5)) * 10) / 10 });
+  }
+
+  const aml: Medication = {
+    id: uid(),
+    name: 'Amlodipine',
+    color: '#6366f1',
+    createdAt: start.toISOString(),
+    notes: 'For blood pressure',
+    regimens: [
+      { id: uid(), effectiveFrom: new Date(+start + 8 * 3600000).toISOString(), dose: 5, unit: 'mg', frequency: 'OD', times: ['08:00'] },
+      {
+        id: uid(),
+        effectiveFrom: new Date(+doseChange + 8 * 3600000).toISOString(),
+        dose: 10,
+        unit: 'mg',
+        frequency: 'OD',
+        times: ['08:00'],
+        reason: 'BP still above target at review',
+      },
+    ],
+  };
+  const met: Medication = {
+    id: uid(),
+    name: 'Metformin',
+    color: '#0ea5e9',
+    createdAt: start.toISOString(),
+    regimens: [
+      { id: uid(), effectiveFrom: new Date(+addDays(today, -60) + 7 * 3600000).toISOString(), dose: 500, unit: 'mg', frequency: 'BID', times: ['08:00', '20:00'] },
+      {
+        id: uid(),
+        effectiveFrom: new Date(+addDays(today, -20) + 7 * 3600000).toISOString(),
+        dose: 500,
+        unit: 'mg',
+        frequency: 'TDS',
+        times: ['08:00', '14:00', '20:00'],
+        reason: 'Doctor changed BID → TDS',
+      },
+    ],
+  };
+  const para: Medication = {
+    id: uid(),
+    name: 'Paracetamol',
+    color: '#f59e0b',
+    createdAt: start.toISOString(),
+    regimens: [{ id: uid(), effectiveFrom: start.toISOString(), dose: 500, unit: 'mg', frequency: 'PRN', times: [] }],
+  };
+
+  const logs: DoseLog[] = [];
+  const now = new Date();
+  for (const med of [aml, met]) {
+    for (let i = 90; i >= 0; i--) {
+      const day = addDays(today, -i);
+      for (const s of slotsForDay(med, day, [])) {
+        if (s.time > now) continue;
+        if (i === 0 && +now - +s.time < 3600000) continue; // leave the latest due dose for the user
+        const missed = r() < 0.08;
+        const offset = Math.round((r() - 0.3) * 50);
+        logs.push({
+          id: uid(),
+          medicationId: med.id,
+          scheduledFor: s.time.toISOString(),
+          status: missed ? 'missed' : 'taken',
+          takenAt: missed ? undefined : new Date(+s.time + offset * 60000).toISOString(),
+          dose: s.regimen.dose,
+          unit: s.regimen.unit,
+          recordedAt: s.time.toISOString(),
+        });
+      }
+    }
+  }
+  logs.push({
+    id: uid(),
+    medicationId: para.id,
+    status: 'taken',
+    takenAt: addDays(now, -3).toISOString(),
+    dose: 1000,
+    unit: 'mg',
+    note: 'Headache',
+    recordedAt: addDays(now, -3).toISOString(),
+  });
+
+  return {
+    profile: { ...base.profile, heightCm: base.profile.heightCm ?? 172 },
+    readings,
+    medications: [aml, met, para],
+    doseLogs: logs,
+  };
+}
