@@ -742,6 +742,7 @@ const fr: Partial<Dict> = {
   'an.pair': 'Paire',
   'an.daysBoth': 'Jours avec les deux',
   'an.lim5': 'Deux mesures qui évoluent ensemble ne prouvent pas que l\'une cause l\'autre.',
+  'app.brandSub': 'Suivi et analyse de santé',
 };
 
 export default fr;

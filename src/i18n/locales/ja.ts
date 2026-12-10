@@ -742,6 +742,7 @@ const ja: Partial<Dict> = {
   'an.pair': '組み合わせ',
   'an.daysBoth': '両方ある日数',
   'an.lim5': '2 つの測定値が一緒に変化しても、一方が他方の原因とは限りません。',
+  'app.brandSub': '健康記録と分析',
 };
 
 export default ja;

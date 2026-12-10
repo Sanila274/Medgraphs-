@@ -741,6 +741,7 @@ const en = {
   'an.pair': "Pair",
   'an.daysBoth': "Days with both",
   'an.lim5': "Two measurements moving together does not show that one causes the other.",
+  'app.brandSub': 'Health tracking & analysis',
 };
 
 export default en;

@@ -742,6 +742,7 @@ const de: Partial<Dict> = {
   'an.pair': 'Paar',
   'an.daysBoth': 'Tage mit beiden',
   'an.lim5': 'Wenn sich zwei Messwerte gemeinsam ändern, heißt das nicht, dass einer den anderen verursacht.',
+  'app.brandSub': 'Gesundheit erfassen & auswerten',
 };
 
 export default de;
