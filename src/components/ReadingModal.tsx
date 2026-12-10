@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useApp } from '../store/AppContext';
 import type { GlucoseContext, NewReading, Reading, VitalKind } from '../store/types';
 import { useI18n, type TKey } from '../i18n';
@@ -14,10 +14,11 @@ const TITLE: Record<VitalKind, TKey> = {
   bloodSugar: 'vital.bloodSugar',
 };
 
-export function ReadingModal({ kind, existing, onClose }: { kind: VitalKind; existing?: Reading; onClose: () => void }) {
+export function ReadingModal({ kind, existing, past, onClose }: { kind: VitalKind; existing?: Reading; past?: boolean; onClose: () => void }) {
   const { t } = useI18n();
   const { settings, addReading, updateReading } = useApp();
-  const [when, setWhen] = useState(toLocalInput(existing?.takenAt ?? new Date()));
+  const [when, setWhen] = useState(toLocalInput(existing?.takenAt ?? (past ? new Date(Date.now() - 86400000) : new Date())));
+  const another = useRef(false);
   const [note, setNote] = useState(existing?.note ?? '');
 
   const [v1, setV1] = useState(() => {
@@ -70,6 +71,15 @@ export function ReadingModal({ kind, existing, onClose }: { kind: VitalKind; exi
       if (kind === 'bloodPressure' && pulse && alsoHr) addReading({ kind: 'heartRate', bpm: Math.round(Number(pulse)), takenAt, note: base.note });
     }
     toast(t('settings.saved'));
+    if (another.current) {
+      // Keep the modal open for the next past entry; clear the values but keep the date.
+      setV1('');
+      setDia('');
+      setPulse('');
+      setNote('');
+      another.current = false;
+      return;
+    }
     onClose();
   };
 
@@ -85,6 +95,11 @@ export function ReadingModal({ kind, existing, onClose }: { kind: VitalKind; exi
           <button className="btn" type="button" onClick={onClose}>
             {t('common.cancel')}
           </button>
+          {past && (
+            <button className="btn" type="submit" form="reading-form" disabled={!valid} onClick={() => (another.current = true)}>
+              {t('past.saveAnother')}
+            </button>
+          )}
           <button className="btn primary" type="submit" form="reading-form" disabled={!valid}>
             {t('common.save')}
           </button>

@@ -45,6 +45,8 @@ interface Ctx {
   switchUser: (id: string | null) => void;
   deleteUser: (id: string) => void;
   addReading: (r: NewReading) => void;
+  addReadings: (rs: NewReading[]) => void;
+  addDoseLogs: (ls: Omit<DoseLog, 'id' | 'recordedAt'>[]) => void;
   updateReading: (r: Reading) => void;
   deleteReading: (id: string) => void;
   addMedication: (m: Omit<Medication, 'id' | 'createdAt'>) => void;
@@ -123,6 +125,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return { ...s, users, activeUserId: s.activeUserId === id ? null : s.activeUserId };
         }),
       addReading: (r) => updateUser((u) => ({ ...u, readings: [...u.readings, { ...r, id: uid() } as Reading] })),
+      addReadings: (rs) =>
+        updateUser((u) => ({ ...u, readings: [...u.readings, ...rs.map((r) => ({ ...r, id: uid() }) as Reading)] })),
+      addDoseLogs: (ls) =>
+        updateUser((u) => {
+          const keys = new Set(ls.filter((l) => l.scheduledFor).map((l) => `${l.medicationId}|${+new Date(l.scheduledFor!)}`));
+          const kept = u.doseLogs.filter((x) => !(x.scheduledFor && keys.has(`${x.medicationId}|${+new Date(x.scheduledFor)}`)));
+          return { ...u, doseLogs: [...kept, ...ls.map((l) => ({ ...l, id: uid(), recordedAt: nowIso() }))] };
+        }),
       updateReading: (r) => updateUser((u) => ({ ...u, readings: u.readings.map((x) => (x.id === r.id ? r : x)) })),
       deleteReading: (id) => updateUser((u) => ({ ...u, readings: u.readings.filter((x) => x.id !== id) })),
       addMedication: (m) =>

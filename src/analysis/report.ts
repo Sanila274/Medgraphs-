@@ -1,0 +1,146 @@
+import type { BloodSugarReading, GlucoseContext, Medication, Regimen, UserData } from '../store/types';
+import { dailyDose, regimenAt, slotsForDay, sortedRegimens } from '../store/medication';
+import { addDays, bmiFrom, kgTo, mgdlTo, startOfDay } from '../utils';
+import type { GlucoseUnit, WeightUnit } from '../store/types';
+import { pearson, summarize, welch, type Comparison, type Correlation, type Summary } from './stats';
+
+export type MetricKey = 'sys' | 'dia' | 'hr' | 'bs' | 'weight' | 'bmi';
+export const METRICS: MetricKey[] = ['sys', 'dia', 'hr', 'bs', 'weight', 'bmi'];
+
+export interface MetricPoint {
+  t: number;
+  v: number;
+}
+
+export interface MetricOptions {
+  bsContext: GlucoseContext | 'all';
+  weightUnit: WeightUnit;
+  glucoseUnit: GlucoseUnit;
+}
+
+export function metricUnit(key: MetricKey, o: MetricOptions): string {
+  switch (key) {
+    case 'sys':
+    case 'dia':
+      return 'mmHg';
+    case 'hr':
+      return 'bpm';
+    case 'bs':
+      return o.glucoseUnit === 'mgdl' ? 'mg/dL' : 'mmol/L';
+    case 'weight':
+      return o.weightUnit;
+    case 'bmi':
+      return 'kg/m²';
+  }
+}
+
+export function metricSeries(user: UserData, key: MetricKey, o: MetricOptions): MetricPoint[] {
+  const out: MetricPoint[] = [];
+  for (const r of user.readings) {
+    const t = +new Date(r.takenAt);
+    if (r.kind === 'bloodPressure' && key === 'sys') out.push({ t, v: r.systolic });
+    else if (r.kind === 'bloodPressure' && key === 'dia') out.push({ t, v: r.diastolic });
+    else if (r.kind === 'heartRate' && key === 'hr') out.push({ t, v: r.bpm });
+    else if (r.kind === 'bloodSugar' && key === 'bs' && (o.bsContext === 'all' || (r as BloodSugarReading).context === o.bsContext))
+      out.push({ t, v: mgdlTo(r.mgdl, o.glucoseUnit) });
+    else if (r.kind === 'weight' && key === 'weight') out.push({ t, v: kgTo(r.kg, o.weightUnit) });
+    else if (r.kind === 'weight' && key === 'bmi' && user.profile.heightCm) out.push({ t, v: bmiFrom(r.kg, user.profile.heightCm) });
+  }
+  return out.sort((a, b) => a.t - b.t);
+}
+
+export type PeriodKind = 'before' | 'regimen' | 'after';
+
+export interface Period {
+  kind: PeriodKind;
+  regimen?: Regimen;
+  start: number;
+  end: number;
+  values: number[];
+  summary: Summary | null;
+  adherencePct: number | null;
+}
+
+export interface PeriodComparison {
+  from: number;
+  to: number;
+  cmp: Comparison | null;
+}
+
+export interface DrugMetricReport {
+  medication: Medication;
+  metric: MetricKey;
+  periods: Period[];
+  comparisons: PeriodComparison[];
+  doseCorrelation: Correlation | null;
+}
+
+export interface ReportOptions extends MetricOptions {
+  from: number;
+  to: number;
+  /** Readings in the first N days after a dose starts or changes are left out. */
+  washoutDays: number;
+}
+
+function adherenceBetween(med: Medication, user: UserData, start: number, end: number): number | null {
+  const now = Date.now();
+  let total = 0;
+  let taken = 0;
+  for (let d = startOfDay(new Date(start)); +d <= end; d = addDays(d, 1)) {
+    for (const s of slotsForDay(med, d, user.doseLogs)) {
+      const t = +s.time;
+      if (t < start || t >= end || t > now) continue;
+      total++;
+      if (s.log?.status === 'taken') taken++;
+    }
+  }
+  return total ? Math.round((taken / total) * 100) : null;
+}
+
+export function buildDrugMetricReport(user: UserData, med: Medication, metric: MetricKey, o: ReportOptions): DrugMetricReport {
+  const regs = sortedRegimens(med);
+  const series = metricSeries(user, metric, o).filter((p) => p.t >= o.from && p.t <= o.to);
+  const stop = med.stoppedAt ? +new Date(med.stoppedAt) : Infinity;
+  const bounds: { kind: PeriodKind; regimen?: Regimen; start: number; end: number }[] = [];
+  const first = +new Date(regs[0].effectiveFrom);
+  if (first > o.from) bounds.push({ kind: 'before', start: o.from, end: Math.min(first, o.to) });
+  regs.forEach((r, i) => {
+    const s = +new Date(r.effectiveFrom);
+    const e = Math.min(i + 1 < regs.length ? +new Date(regs[i + 1].effectiveFrom) : Infinity, stop, o.to);
+    if (e > o.from && s < o.to && e > s) bounds.push({ kind: 'regimen', regimen: r, start: Math.max(s, o.from), end: e });
+  });
+  if (stop < o.to) bounds.push({ kind: 'after', start: Math.max(stop, o.from), end: o.to });
+
+  const washMs = o.washoutDays * 86400000;
+  const periods: Period[] = bounds.map((b) => {
+    // Washout applies from the real start of a dose period (not the clipped window start).
+    const realStart = b.kind === 'regimen' ? +new Date(b.regimen!.effectiveFrom) : b.kind === 'after' ? stop : -Infinity;
+    const values = series
+      .filter((p) => p.t >= b.start && p.t < b.end + (b.end === o.to ? 1 : 0) && (b.kind === 'before' || p.t >= realStart + washMs))
+      .map((p) => p.v);
+    return {
+      ...b,
+      values,
+      summary: summarize(values),
+      adherencePct: b.kind === 'regimen' && b.regimen!.frequency !== 'PRN' ? adherenceBetween(med, user, b.start, b.end) : null,
+    };
+  });
+
+  const comparisons: PeriodComparison[] = [];
+  for (let i = 1; i < periods.length; i++) comparisons.push({ from: i - 1, to: i, cmp: welch(periods[i - 1].values, periods[i].values) });
+
+  // Dose–response: daily dose in effect at each reading vs the reading.
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const p of series) {
+    const r = regimenAt(med, new Date(p.t));
+    xs.push(r ? dailyDose(r) : 0);
+    ys.push(p.v);
+  }
+  return { medication: med, metric, periods, comparisons, doseCorrelation: pearson(xs, ys) };
+}
+
+export function buildReport(user: UserData, medIds: string[], metrics: MetricKey[], o: ReportOptions): DrugMetricReport[] {
+  const meds = user.medications.filter((m) => medIds.includes(m.id));
+  return meds.flatMap((m) => metrics.map((k) => buildDrugMetricReport(user, m, k, o)));
+}

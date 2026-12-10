@@ -218,7 +218,7 @@ function RegimenFields({
   );
 }
 
-export function MedicationModal({ existing, onClose }: { existing?: Medication; onClose: () => void }) {
+export function MedicationModal({ existing, past, onClose }: { existing?: Medication; past?: boolean; onClose: () => void }) {
   const { t } = useI18n();
   const user = useUser();
   const { addMedication, updateMedication } = useApp();
@@ -229,9 +229,14 @@ export function MedicationModal({ existing, onClose }: { existing?: Medication; 
   const [unit, setUnit] = useState<DoseUnit>('mg');
   const [freq, setFreq] = useState<Frequency>('OD');
   const [times, setTimes] = useState<string[]>(DEFAULT_TIMES.OD);
-  const [start, setStart] = useState(toLocalInput(new Date()));
+  const [start, setStart] = useState(toLocalInput(past ? new Date(Date.now() - 30 * 86400000) : new Date()));
+  const [isPast, setIsPast] = useState(!!past);
+  const [stopOn, setStopOn] = useState(toLocalInput(new Date()));
 
-  const valid = name.trim() && (existing || (dose !== '' && Number(dose) > 0));
+  const valid =
+    name.trim() &&
+    (existing || (dose !== '' && Number(dose) > 0)) &&
+    (!isPast || existing || +new Date(fromLocalInput(stopOn)) > +new Date(fromLocalInput(start)));
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -243,6 +248,7 @@ export function MedicationModal({ existing, onClose }: { existing?: Medication; 
         name: name.trim(),
         color,
         notes: notes.trim() || undefined,
+        stoppedAt: isPast ? fromLocalInput(stopOn) : undefined,
         regimens: [
           {
             id: crypto.randomUUID?.() ?? String(Date.now()),
@@ -261,7 +267,7 @@ export function MedicationModal({ existing, onClose }: { existing?: Medication; 
 
   return (
     <Modal
-      title={t(existing ? 'med.edit' : 'med.add')}
+      title={t(existing ? 'med.edit' : past ? 'past.addMed' : 'med.add')}
       onClose={onClose}
       footer={
         <>
@@ -283,6 +289,11 @@ export function MedicationModal({ existing, onClose }: { existing?: Medication; 
           <>
             <RegimenFields dose={dose} setDose={setDose} unit={unit} setUnit={setUnit} freq={freq} setFreq={setFreq} times={times} setTimes={setTimes} />
             <DateTimeField label={t('med.startFrom')} value={start} onChange={setStart} />
+            <label className="check">
+              <input type="checkbox" checked={isPast} onChange={(e) => setIsPast(e.target.checked)} />
+              {t('past.isPastMed')}
+            </label>
+            {isPast && <DateTimeField label={t('past.stoppedOn')} value={stopOn} onChange={setStopOn} />}
           </>
         )}
         <div className="field">

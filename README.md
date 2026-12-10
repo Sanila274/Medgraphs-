@@ -18,6 +18,10 @@ A web app for tracking your vitals and medications with live graphs.
   - Blood sugar: ADA Standards of Care 2026 / WHO thresholds, ADA hypoglycaemia levels.
 - **Light and dark mode** (or follow the system).
 - **Languages:** English, 中文, Español, Italiano, Français, Deutsch, Português, 日本語, हिन्दी, العربية (right-to-left).
+- **Family members.** Add several people and switch between them from the person menu in the top bar. Each person has their own readings, medicines and reference ranges.
+- **Past records.** The *Past records* page adds older readings (with "Save & add another"), medicines you already stopped, a block of past doses (all taken or all missed over a date range), or a CSV of readings.
+- **Where each range comes from.** Every reference card shows the standard, the age group it applies to (with this person's age) and the population it was set for (ethnicity-aware for BMI), with links to the sources.
+- **Analysis and statistical report.** Pick one or more measurements and one or more medicines and plot them together (one panel each on a shared time axis, or one chart as % change). The statistical report compares readings before and after each start or dose change (Welch t-test, 95% CI, Cohen's d), checks dose against readings (Pearson r), lists other medicine changes in the same window, and can be printed or downloaded. A note at the top of the section and of the report says it is statistics only and must be reviewed, and conclusions drawn, by a qualified professional.
 - **Your data stays on the device** (browser local storage). Export a JSON backup or a CSV of readings, import a backup, or load sample data to try it out.
 
 ## Run it
@@ -35,9 +39,10 @@ The build is a static site (relative paths), so `dist/` can be hosted on GitHub 
 
 - `src/reference/ranges.ts`: guideline thresholds and their sources.
 - `src/store/`: data model, local storage, medication schedule logic, sample data.
-- `src/components/`: pages (dashboard, vitals, medications, reference, settings) and charts (Recharts).
+- `src/analysis/`: statistics (`stats.ts`) and the drug × measurement report (`report.ts`).
+- `src/components/`: pages (dashboard, vitals, medications, analysis, past records, reference, settings) and charts (Recharts).
 - `src/i18n/locales/`: one file per language. Add a language by copying `es.ts` and listing it in `src/i18n/index.tsx`.
 
 ## Logo
 
-The logo slot is intentionally empty (`LogoSlot` in `src/components/UI.tsx`). Drop the image into `public/` and render it there.
+`public/logo.svg`: an ECG trace over a bell-curve graph with a pill at the bottom left. Every page shows "MedAnalytics · by Sanila.N.K." at the bottom centre.

@@ -23,6 +23,7 @@ import { useChartPalette } from './theme';
 import { IconAlert, IconDrop, IconEdit, IconGauge, IconInfo, IconPlus, IconPulse, IconScale, IconTrash, IconBody } from './Icons';
 import { EmptyState, LevelBadge, RANGE_DAYS, RangeSelector, Stat, inRange, useNow, type RangeKey } from './UI';
 import { SourceList } from './Reference';
+import { ReferenceBasis } from './Basis';
 
 export function PageHead({ title, subtitle, action }: { title: string; subtitle?: ReactNode; action?: ReactNode }) {
   return (
@@ -386,6 +387,7 @@ export function BpReferenceCard({ age }: { age: number }) {
       <p className="faint" style={{ marginBottom: 0 }}>
         {t('common.referenceOnly')}
       </p>
+      <ReferenceBasis kind="bp" />
       <SourceList ids={adult ? ['aha_bp', 'aap_bp'] : ['aap_bp']} />
     </div>
   );
@@ -560,6 +562,7 @@ export function HeartRatePage() {
           <p className="faint" style={{ marginBottom: 0 }}>
             {t('common.referenceOnly')}
           </p>
+          <ReferenceBasis kind="hr" />
           <SourceList ids={[r.sourceId]} />
         </div>
       }
@@ -617,6 +620,7 @@ export function WeightPage() {
           <p className="faint" style={{ marginBottom: 0 }}>
             {t('common.referenceOnly')}
           </p>
+          <ReferenceBasis kind="bmi" />
           <SourceList ids={bmiSchemeSources(m.scheme)} />
         </div>
       }
@@ -692,6 +696,7 @@ export function BmiPage({ go }: { go: (p: string) => void }) {
           <p className="faint" style={{ marginBottom: 0 }}>
             {t('common.referenceOnly')}
           </p>
+          <ReferenceBasis kind="bmi" />
           <SourceList ids={bmiSchemeSources(m.scheme)} />
         </div>
       }
@@ -759,6 +764,7 @@ export function BloodSugarPage() {
           <h3 style={{ margin: '14px 0 4px' }}>{t('ref.afterOrRandom')}</h3>
           <BandList bands={glucoseBands('afterMeal')} unit={m.gLabel} dp={m.gDp} factor={(v) => refGlucose(v, m.gUnit)} minus={m.gDp ? 0.1 : 1} />
           <p className="faint">{t('ref.bs.note')}</p>
+          <ReferenceBasis kind="bs" />
           <SourceList ids={['ada', 'who_dm']} />
         </div>
       }

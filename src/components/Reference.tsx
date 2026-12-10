@@ -6,6 +6,7 @@ import { refGlucose } from '../utils';
 import { LevelBadge } from './UI';
 import { BpReferenceCard, PageHead } from './VitalPages';
 import { IconInfo } from './Icons';
+import { ReferenceBasis } from './Basis';
 
 export function SourceList({ ids }: { ids: string[] }) {
   const { t } = useI18n();
@@ -61,6 +62,7 @@ export function ReferencePage() {
             </div>
           ))}
           {age >= 16 && <p className="faint">{t('ref.hr.athletes')}</p>}
+          <ReferenceBasis kind="hr" />
           <SourceList ids={[hr.sourceId]} />
         </div>
 
@@ -79,6 +81,7 @@ export function ReferencePage() {
             </div>
           ))}
           {noteKey && <p className="muted">{t(noteKey)}</p>}
+          <ReferenceBasis kind="bmi" />
           <SourceList ids={bmiSchemeSources(m.scheme)} />
         </div>
 
@@ -115,6 +118,7 @@ export function ReferencePage() {
             </table>
           </div>
           <p className="faint">{t('ref.bs.note')}</p>
+          <ReferenceBasis kind="bs" />
           <SourceList ids={['ada', 'who_dm']} />
         </div>
       </div>
