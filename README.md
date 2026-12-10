@@ -33,7 +33,7 @@ npm test         # unit tests (ranges, dose schedule, translations)
 npm run build    # static site in dist/
 ```
 
-The build is a static site (relative paths), so `dist/` can be hosted on GitHub Pages, Netlify, Vercel or any static host.
+The build is a static site (relative paths). Every push to `main` deploys it to GitHub Pages through `.github/workflows/deploy.yml` (live at https://sanila274.github.io/Medgraphs-/ once Pages is set to "GitHub Actions" in the repo settings).
 
 ## Code map
 
