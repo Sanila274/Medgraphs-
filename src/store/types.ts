@@ -41,7 +41,11 @@ export interface Settings {
   glucoseUnit: GlucoseUnit;
 }
 
-export type VitalKind = 'weight' | 'heartRate' | 'bloodPressure' | 'bloodSugar';
+export type VitalKind = 'weight' | 'heartRate' | 'pulse' | 'bloodPressure' | 'bloodSugar';
+
+/** Where a pulse was taken. */
+export type PulseSite = 'wrist' | 'neck' | 'oximeter' | 'bpMonitor' | 'watch' | 'other';
+export type PulseRhythm = 'regular' | 'irregular';
 
 export type GlucoseContext = 'fasting' | 'beforeMeal' | 'afterMeal' | 'random' | 'bedtime';
 
@@ -62,6 +66,14 @@ export interface HeartRateReading extends BaseReading {
   bpm: number;
 }
 
+/** Pulse rate felt or measured at a site (wrist, neck, oximeter…), kept apart from heart rate. */
+export interface PulseReading extends BaseReading {
+  kind: 'pulse';
+  bpm: number;
+  site?: PulseSite;
+  rhythm?: PulseRhythm;
+}
+
 export interface BloodPressureReading extends BaseReading {
   kind: 'bloodPressure';
   systolic: number;
@@ -75,7 +87,7 @@ export interface BloodSugarReading extends BaseReading {
   context: GlucoseContext;
 }
 
-export type Reading = WeightReading | HeartRateReading | BloodPressureReading | BloodSugarReading;
+export type Reading = WeightReading | HeartRateReading | PulseReading | BloodPressureReading | BloodSugarReading;
 
 export type Frequency = 'OD' | 'BID' | 'TDS' | 'QID' | 'Q12H' | 'Q8H' | 'QHS' | 'WEEKLY' | 'PRN';
 

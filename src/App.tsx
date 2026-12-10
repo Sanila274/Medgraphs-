@@ -6,13 +6,12 @@ import { Onboarding, LanguageSelect, ThemeToggle, PersonSwitcher } from './compo
 import { AnalysisPage } from './components/Analysis';
 import { PastRecordsPage } from './components/PastRecords';
 import { Dashboard } from './components/Dashboard';
-import { BloodPressurePage, BloodSugarPage, BmiPage, HeartRatePage, WeightPage } from './components/VitalPages';
+import { BloodPressurePage, BloodSugarPage, HeartRatePage, PulsePage, WeightPage } from './components/VitalPages';
 import { MedicationsPage } from './components/Medications';
 import { ReferencePage } from './components/Reference';
 import { SettingsPage } from './components/Settings';
 import { Credit, Logo, ToastHost, useNow } from './components/UI';
 import {
-  IconBody,
   IconBook,
   IconDashboard,
   IconDrop,
@@ -23,6 +22,7 @@ import {
   IconSettings,
   IconChart,
   IconHistory,
+  IconHeartPulse,
 } from './components/Icons';
 import { deviceTimeZone } from './utils';
 
@@ -30,6 +30,7 @@ type Page =
   | 'dashboard'
   | 'bloodPressure'
   | 'heartRate'
+  | 'pulse'
   | 'bloodSugar'
   | 'weight'
   | 'bmi'
@@ -43,9 +44,9 @@ const NAV: { id: Page; key: TKey; icon: ReactNode; mobile?: boolean }[] = [
   { id: 'dashboard', key: 'nav.dashboard', icon: <IconDashboard />, mobile: true },
   { id: 'bloodPressure', key: 'nav.bloodPressure', icon: <IconGauge />, mobile: true },
   { id: 'heartRate', key: 'nav.heartRate', icon: <IconPulse />, mobile: true },
+  { id: 'pulse', key: 'nav.pulse', icon: <IconHeartPulse />, mobile: true },
   { id: 'bloodSugar', key: 'nav.bloodSugar', icon: <IconDrop />, mobile: true },
-  { id: 'weight', key: 'nav.weight', icon: <IconScale />, mobile: true },
-  { id: 'bmi', key: 'nav.bmi', icon: <IconBody />, mobile: true },
+  { id: 'weight', key: 'nav.weightBmi', icon: <IconScale />, mobile: true },
   { id: 'medications', key: 'nav.medications', icon: <IconPill />, mobile: true },
   { id: 'analysis', key: 'nav.analysis', icon: <IconChart />, mobile: true },
   { id: 'past', key: 'nav.past', icon: <IconHistory />, mobile: true },
@@ -147,14 +148,17 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
     case 'heartRate':
       content = <HeartRatePage />;
       break;
+    case 'pulse':
+      content = <PulsePage />;
+      break;
     case 'bloodSugar':
       content = <BloodSugarPage />;
       break;
     case 'weight':
       content = <WeightPage />;
       break;
-    case 'bmi':
-      content = <BmiPage go={go} />;
+    case 'bmi': // BMI now lives in the weight section
+      content = <WeightPage />;
       break;
     case 'medications':
       content = <MedicationsPage />;

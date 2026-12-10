@@ -32,6 +32,7 @@ export function SettingsPage() {
       const local = new Date(r.takenAt).toLocaleString();
       if (r.kind === 'weight') rows.push([r.kind, r.takenAt, local, String(round(r.kg, 2)), '', '', '', r.note ?? '']);
       if (r.kind === 'heartRate') rows.push([r.kind, r.takenAt, local, String(r.bpm), '', '', '', r.note ?? '']);
+      if (r.kind === 'pulse') rows.push([r.kind, r.takenAt, local, String(r.bpm), r.rhythm ?? '', '', r.site ?? '', r.note ?? '']);
       if (r.kind === 'bloodPressure') rows.push([r.kind, r.takenAt, local, String(r.systolic), String(r.diastolic), String(r.pulse ?? ''), '', r.note ?? '']);
       if (r.kind === 'bloodSugar') rows.push([r.kind, r.takenAt, local, String(round(r.mgdl, 1)), '', '', r.context, r.note ?? '']);
     }

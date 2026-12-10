@@ -4,6 +4,7 @@ import type {
   BloodPressureReading,
   BloodSugarReading,
   HeartRateReading,
+  PulseReading,
   Reading,
   WeightReading,
 } from '../store/types';
@@ -28,6 +29,7 @@ export function useMetrics() {
   return useMemo(() => {
     const weight = (readings.filter((r) => r.kind === 'weight') as WeightReading[]).sort(byTime);
     const hr = (readings.filter((r) => r.kind === 'heartRate') as HeartRateReading[]).sort(byTime);
+    const pulse = (readings.filter((r) => r.kind === 'pulse') as PulseReading[]).sort(byTime);
     const bp = (readings.filter((r) => r.kind === 'bloodPressure') as BloodPressureReading[]).sort(byTime);
     const bs = (readings.filter((r) => r.kind === 'bloodSugar') as BloodSugarReading[]).sort(byTime);
     const scheme = bmiScheme(profile.age, profile.ethnicity);
@@ -42,6 +44,7 @@ export function useMetrics() {
       profile,
       weight,
       hr,
+      pulse,
       bp,
       bs,
       bmi,

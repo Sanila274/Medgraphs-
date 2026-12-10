@@ -1,20 +1,21 @@
 import { useMemo, useRef, useState } from 'react';
 import { useApp, useUser } from '../store/AppContext';
-import type { DoseLog, GlucoseContext, NewReading, VitalKind } from '../store/types';
+import type { DoseLog, GlucoseContext, NewReading, PulseRhythm, PulseSite, VitalKind } from '../store/types';
 import { slotsForDay } from '../store/medication';
 import { useI18n, type TKey } from '../i18n';
 import { addDays, downloadFile, startOfDay } from '../utils';
 import { PageHead } from './VitalPages';
-import { ReadingModal, GLUCOSE_CONTEXTS } from './ReadingModal';
+import { ReadingModal, GLUCOSE_CONTEXTS, PULSE_SITES } from './ReadingModal';
 import { MedicationModal } from './Medications';
 import { toast } from './UI';
-import { IconDownload, IconDrop, IconGauge, IconInfo, IconPill, IconPulse, IconScale, IconUpload } from './Icons';
+import { IconDownload, IconDrop, IconGauge, IconHeartPulse, IconInfo, IconPill, IconPulse, IconScale, IconUpload } from './Icons';
 
 type Tab = 'readings' | 'meds' | 'doses' | 'csv';
 
 const CSV_TEMPLATE = `kind,taken_at_iso,local_time,value1,value2,value3,context,note
 bloodPressure,2025-01-15T08:30,,128,82,72,,example: value1=systolic value2=diastolic value3=pulse
 heartRate,2025-01-15T08:30,,72,,,,value1=bpm
+pulse,2025-01-15T20:00,,70,regular,,wrist,value1=bpm; value2=regular|irregular; context=wrist|neck|oximeter|bpMonitor|watch|other
 bloodSugar,2025-01-15T07:00,,96,,,fasting,value1=mg/dL; context=fasting|beforeMeal|afterMeal|random|bedtime
 weight,2025-01-15T07:10,,74.5,,,,value1=kg
 `;
@@ -59,6 +60,14 @@ export function parseReadingsCsv(text: string): { readings: NewReading[]; skippe
     const base = { takenAt, note: note || undefined };
     if (kind === 'weight') readings.push({ ...base, kind, kg: n1 });
     else if (kind === 'heartRate') readings.push({ ...base, kind, bpm: Math.round(n1) });
+    else if (kind === 'pulse')
+      readings.push({
+        ...base,
+        kind,
+        bpm: Math.round(n1),
+        site: (PULSE_SITES as string[]).includes(ctx) ? (ctx as PulseSite) : undefined,
+        rhythm: b === 'regular' || b === 'irregular' ? (b as PulseRhythm) : undefined,
+      });
     else if (kind === 'bloodPressure' && Number(b) > 0)
       readings.push({ ...base, kind, systolic: Math.round(n1), diastolic: Math.round(Number(b)), pulse: Number(c) > 0 ? Math.round(Number(c)) : undefined });
     else if (kind === 'bloodSugar')
@@ -203,6 +212,7 @@ export function PastRecordsPage() {
   const kinds: { k: VitalKind; icon: React.ReactNode; label: TKey }[] = [
     { k: 'bloodPressure', icon: <IconGauge size={16} />, label: 'vital.bloodPressure' },
     { k: 'heartRate', icon: <IconPulse size={16} />, label: 'vital.heartRate' },
+    { k: 'pulse', icon: <IconHeartPulse size={16} />, label: 'vital.pulseRate' },
     { k: 'bloodSugar', icon: <IconDrop size={16} />, label: 'vital.bloodSugar' },
     { k: 'weight', icon: <IconScale size={16} />, label: 'vital.weight' },
   ];

@@ -35,6 +35,16 @@ export function sampleData(base: UserData): UserData {
     const t1 = at(7, 30).toISOString();
     readings.push({ id: uid(), kind: 'bloodPressure', takenAt: t1, systolic: sys, diastolic: dia, pulse });
     readings.push({ id: uid(), kind: 'heartRate', takenAt: t1, bpm: pulse });
+    // Evening pulse at the wrist (or by oximeter) every other day
+    if (i % 2 === 1)
+      readings.push({
+        id: uid(),
+        kind: 'pulse',
+        takenAt: at(20, 0).toISOString(),
+        bpm: Math.round(72 - 3 * trend + (r() - 0.5) * 10),
+        site: i % 6 === 1 ? 'oximeter' : 'wrist',
+        rhythm: i === 31 ? 'irregular' : 'regular',
+      });
     // Fasting glucose every 2 days, post-meal on others
     if (i % 2 === 0) readings.push({ id: uid(), kind: 'bloodSugar', takenAt: at(7, 0).toISOString(), mgdl: Math.round(98 + (r() - 0.5) * 16), context: 'fasting' });
     else readings.push({ id: uid(), kind: 'bloodSugar', takenAt: at(14, 0).toISOString(), mgdl: Math.round(132 + (r() - 0.5) * 30), context: 'afterMeal' });
