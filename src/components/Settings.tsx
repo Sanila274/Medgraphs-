@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { useApp, useUser } from '../store/AppContext';
-import type { GlucoseUnit, HeightUnit, Theme, UserData, WeightUnit } from '../store/types';
+import type { GlucoseUnit, HeightUnit, TempUnit, Theme, UserData, WeightUnit } from '../store/types';
+import { RemindersCard } from './Reminders';
+import { LockCard } from './Lock';
 import { sampleData } from '../store/sample';
 import { useI18n } from '../i18n';
 import { deviceTimeZone, downloadFile, localDateKey, round } from '../utils';
@@ -32,6 +34,12 @@ export function SettingsPage() {
       const local = new Date(r.takenAt).toLocaleString();
       if (r.kind === 'weight') rows.push([r.kind, r.takenAt, local, String(round(r.kg, 2)), '', '', '', r.note ?? '']);
       if (r.kind === 'heartRate') rows.push([r.kind, r.takenAt, local, String(r.bpm), '', '', '', r.note ?? '']);
+      if (r.kind === 'spo2') rows.push([r.kind, r.takenAt, local, String(r.percent), '', '', '', r.note ?? '']);
+      if (r.kind === 'temperature') rows.push([r.kind, r.takenAt, local, String(round(r.celsius, 2)), '', '', r.site ?? '', r.note ?? '']);
+      if (r.kind === 'hba1c') rows.push([r.kind, r.takenAt, local, String(r.percent), '', '', '', r.note ?? '']);
+      if (r.kind === 'cholesterol')
+        rows.push([r.kind, r.takenAt, local, String(r.total ?? ''), String(r.ldl ?? ''), String(r.hdl ?? ''), String(r.triglycerides ?? ''), r.note ?? '']);
+      if (r.kind === 'mood') rows.push([r.kind, r.takenAt, local, String(r.mood), String(r.severity ?? ''), '', r.symptoms.join(';'), r.note ?? '']);
       if (r.kind === 'pulse') rows.push([r.kind, r.takenAt, local, String(r.bpm), r.rhythm ?? '', '', r.site ?? '', r.note ?? '']);
       if (r.kind === 'bloodPressure') rows.push([r.kind, r.takenAt, local, String(r.systolic), String(r.diastolic), String(r.pulse ?? ''), '', r.note ?? '']);
       if (r.kind === 'bloodSugar') rows.push([r.kind, r.takenAt, local, String(round(r.mgdl, 1)), '', '', r.context, r.note ?? '']);
@@ -135,9 +143,26 @@ export function SettingsPage() {
                   ]}
                 />
               </div>
+              <span className="faint" style={{ marginTop: -8, fontSize: '0.8rem' }}>
+                {t('settings.labUnitHint')}
+              </span>
+              <div className="row" style={{ justifyContent: 'space-between' }}>
+                <span>{t('settings.tempUnit')}</span>
+                <Segmented<TempUnit>
+                  value={settings.tempUnit}
+                  onChange={(v) => setSettings({ tempUnit: v })}
+                  options={[
+                    { value: 'c', label: '°C' },
+                    { value: 'f', label: '°F' },
+                  ]}
+                />
+              </div>
             </div>
           </div>
         </div>
+
+        <RemindersCard />
+        <LockCard />
 
         <div className="card">
           <div className="card-head">

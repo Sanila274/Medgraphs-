@@ -5,6 +5,7 @@ import { useApp } from '../store/AppContext';
 import { refGlucose } from '../utils';
 import { LevelBadge } from './UI';
 import { BpReferenceCard, PageHead, PulseReferenceCard } from './VitalPages';
+import { A1cReferenceCard, LipidReferenceCard, Spo2ReferenceCard, TempReferenceCard } from './MorePages';
 import { IconInfo } from './Icons';
 import { ReferenceBasis } from './Basis';
 
@@ -67,6 +68,10 @@ export function ReferencePage() {
         </div>
 
         <PulseReferenceCard age={age} title={t('vital.pulseRate')} />
+        <Spo2ReferenceCard title={t('vital.spo2')} />
+        <TempReferenceCard title={t('vital.temperature')} />
+        <LipidReferenceCard title={t('vital.cholesterol')} />
+        <A1cReferenceCard title={t('vital.hba1c')} />
 
         <div className="card">
           <div className="card-head">

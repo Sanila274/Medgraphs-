@@ -1,11 +1,11 @@
 import type { BloodSugarReading, GlucoseContext, Medication, Regimen, UserData } from '../store/types';
 import { dailyDose, regimenAt, slotsForDay, sortedRegimens } from '../store/medication';
-import { addDays, bmiFrom, kgTo, mgdlTo, startOfDay } from '../utils';
+import { addDays, bmiFrom, kgTo, lipidTo, mgdlTo, startOfDay, tempTo } from '../utils';
 import type { GlucoseUnit, WeightUnit } from '../store/types';
 import { pearson, summarize, welch, type Comparison, type Correlation, type Summary } from './stats';
 
-export type MetricKey = 'sys' | 'dia' | 'hr' | 'pulse' | 'bs' | 'weight' | 'bmi';
-export const METRICS: MetricKey[] = ['sys', 'dia', 'hr', 'pulse', 'bs', 'weight', 'bmi'];
+export type MetricKey = 'sys' | 'dia' | 'hr' | 'pulse' | 'spo2' | 'temp' | 'bs' | 'weight' | 'bmi' | 'chol' | 'ldl' | 'hdl' | 'tg' | 'a1c' | 'mood';
+export const METRICS: MetricKey[] = ['sys', 'dia', 'hr', 'pulse', 'spo2', 'temp', 'bs', 'weight', 'bmi', 'chol', 'ldl', 'hdl', 'tg', 'a1c', 'mood'];
 
 export interface MetricPoint {
   t: number;
@@ -16,6 +16,7 @@ export interface MetricOptions {
   bsContext: GlucoseContext | 'all';
   weightUnit: WeightUnit;
   glucoseUnit: GlucoseUnit;
+  tempUnit?: 'c' | 'f';
 }
 
 export function metricUnit(key: MetricKey, o: MetricOptions): string {
@@ -30,6 +31,18 @@ export function metricUnit(key: MetricKey, o: MetricOptions): string {
       return o.glucoseUnit === 'mgdl' ? 'mg/dL' : 'mmol/L';
     case 'weight':
       return o.weightUnit;
+    case 'spo2':
+    case 'a1c':
+      return '%';
+    case 'temp':
+      return o.tempUnit === 'f' ? '°F' : '°C';
+    case 'chol':
+    case 'ldl':
+    case 'hdl':
+    case 'tg':
+      return o.glucoseUnit === 'mgdl' ? 'mg/dL' : 'mmol/L';
+    case 'mood':
+      return '1–5';
     case 'bmi':
       return 'kg/m²';
   }
@@ -43,6 +56,14 @@ export function metricSeries(user: UserData, key: MetricKey, o: MetricOptions): 
     else if (r.kind === 'bloodPressure' && key === 'dia') out.push({ t, v: r.diastolic });
     else if (r.kind === 'heartRate' && key === 'hr') out.push({ t, v: r.bpm });
     else if (r.kind === 'pulse' && key === 'pulse') out.push({ t, v: r.bpm });
+    else if (r.kind === 'spo2' && key === 'spo2') out.push({ t, v: r.percent });
+    else if (r.kind === 'temperature' && key === 'temp') out.push({ t, v: tempTo(r.celsius, o.tempUnit ?? 'c') });
+    else if (r.kind === 'hba1c' && key === 'a1c') out.push({ t, v: r.percent });
+    else if (r.kind === 'mood' && key === 'mood') out.push({ t, v: r.mood });
+    else if (r.kind === 'cholesterol') {
+      const v = key === 'chol' ? r.total : key === 'ldl' ? r.ldl : key === 'hdl' ? r.hdl : key === 'tg' ? r.triglycerides : undefined;
+      if (v != null) out.push({ t, v: lipidTo(v, o.glucoseUnit, key === 'tg') });
+    }
     else if (r.kind === 'bloodSugar' && key === 'bs' && (o.bsContext === 'all' || (r as BloodSugarReading).context === o.bsContext))
       out.push({ t, v: mgdlTo(r.mgdl, o.glucoseUnit) });
     else if (r.kind === 'weight' && key === 'weight') out.push({ t, v: kgTo(r.kg, o.weightUnit) });

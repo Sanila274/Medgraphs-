@@ -23,7 +23,15 @@ import {
   IconChart,
   IconHistory,
   IconHeartPulse,
+  IconWind,
+  IconThermometer,
+  IconFlask,
+  IconSmile,
 } from './components/Icons';
+import { LabsPage, MoodPage, Spo2Page, TemperaturePage } from './components/MorePages';
+import { LockGate } from './components/Lock';
+import { ReminderRunner } from './components/Reminders';
+import { UPDATE_EVENT } from './pwa';
 import { deviceTimeZone } from './utils';
 
 type Page =
@@ -31,7 +39,11 @@ type Page =
   | 'bloodPressure'
   | 'heartRate'
   | 'pulse'
+  | 'spo2'
+  | 'temperature'
   | 'bloodSugar'
+  | 'labs'
+  | 'mood'
   | 'weight'
   | 'bmi'
   | 'medications'
@@ -45,8 +57,12 @@ const NAV: { id: Page; key: TKey; icon: ReactNode; mobile?: boolean }[] = [
   { id: 'bloodPressure', key: 'nav.bloodPressure', icon: <IconGauge />, mobile: true },
   { id: 'heartRate', key: 'nav.heartRate', icon: <IconPulse />, mobile: true },
   { id: 'pulse', key: 'nav.pulse', icon: <IconHeartPulse />, mobile: true },
+  { id: 'spo2', key: 'nav.spo2', icon: <IconWind />, mobile: true },
+  { id: 'temperature', key: 'nav.temperature', icon: <IconThermometer />, mobile: true },
   { id: 'bloodSugar', key: 'nav.bloodSugar', icon: <IconDrop />, mobile: true },
   { id: 'weight', key: 'nav.weightBmi', icon: <IconScale />, mobile: true },
+  { id: 'labs', key: 'nav.labs', icon: <IconFlask />, mobile: true },
+  { id: 'mood', key: 'nav.mood', icon: <IconSmile />, mobile: true },
   { id: 'medications', key: 'nav.medications', icon: <IconPill />, mobile: true },
   { id: 'analysis', key: 'nav.analysis', icon: <IconChart />, mobile: true },
   { id: 'past', key: 'nav.past', icon: <IconHistory />, mobile: true },
@@ -151,6 +167,18 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
     case 'pulse':
       content = <PulsePage />;
       break;
+    case 'spo2':
+      content = <Spo2Page />;
+      break;
+    case 'temperature':
+      content = <TemperaturePage />;
+      break;
+    case 'labs':
+      content = <LabsPage />;
+      break;
+    case 'mood':
+      content = <MoodPage />;
+      break;
     case 'bloodSugar':
       content = <BloodSugarPage />;
       break;
@@ -185,7 +213,7 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
         <Brand />
         {NAV.map((n, i) => (
           <div key={n.id}>
-            {i === 6 || i === 9 ? <div className="nav-sep" /> : null}
+            {i === 10 || i === 13 ? <div className="nav-sep" /> : null}
             <button className={`nav-item ${page === n.id ? 'active' : ''}`} onClick={() => go(n.id)} aria-current={page === n.id ? 'page' : undefined}>
               {n.icon}
               {t(n.key)}
@@ -231,13 +259,39 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
   );
 }
 
+function UpdateBanner() {
+  const { t } = useI18n();
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const on = () => setShow(true);
+    window.addEventListener(UPDATE_EVENT, on);
+    return () => window.removeEventListener(UPDATE_EVENT, on);
+  }, []);
+  if (!show) return null;
+  return (
+    <div className="update-banner" role="status">
+      <span>{t('pwa.updated')}</span>
+      <button className="btn sm primary" onClick={() => window.location.reload()}>
+        {t('pwa.reload')}
+      </button>
+      <button className="btn sm ghost" onClick={() => setShow(false)} aria-label={t('common.close')}>
+        ✕
+      </button>
+    </div>
+  );
+}
+
 function Themed() {
   const resolved = useResolvedTheme();
   const { settings } = useApp();
   return (
     <I18nProvider code={settings.language}>
       <ThemeContext.Provider value={resolved}>
-        <Shell resolved={resolved} />
+        <LockGate>
+          <Shell resolved={resolved} />
+        </LockGate>
+        <ReminderRunner />
+        <UpdateBanner />
       </ThemeContext.Provider>
     </I18nProvider>
   );

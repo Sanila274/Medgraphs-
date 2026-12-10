@@ -45,6 +45,23 @@ export function sampleData(base: UserData): UserData {
         site: i % 6 === 1 ? 'oximeter' : 'wrist',
         rhythm: i === 31 ? 'irregular' : 'regular',
       });
+    // SpO2 and temperature every 3 days, a short fever around day 60
+    if (i % 3 === 0) {
+      readings.push({ id: uid(), kind: 'spo2', takenAt: at(7, 35).toISOString(), percent: Math.round(97 + (r() - 0.5) * 3) });
+      const fever = i >= 60 && i <= 63 ? 1.4 - (i - 60) * 0.35 : 0;
+      readings.push({ id: uid(), kind: 'temperature', takenAt: at(7, 40).toISOString(), celsius: Math.round((36.7 + fever + (r() - 0.5) * 0.4) * 10) / 10, site: 'oral' });
+    }
+    // Evening mood and symptoms every other day
+    if (i % 2 === 0 && at(21, 0) <= new Date()) {
+      const sym = i >= 60 && i <= 63 ? ['fever', 'fatigue', 'headache'] : r() < 0.25 ? ['headache'] : r() < 0.2 ? ['dizziness'] : [];
+      readings.push({ id: uid(), kind: 'mood', takenAt: at(21, 0).toISOString(), mood: sym.length > 1 ? 2 : Math.min(5, Math.max(2, Math.round(3.6 + (r() - 0.5) * 2))), symptoms: sym, severity: sym.length ? Math.round(2 + r() * 4) : undefined });
+    }
+    // Lab tests: at the start and after ~10 weeks
+    if (i === 2 || i === 75) {
+      const late = i === 75;
+      readings.push({ id: uid(), kind: 'cholesterol', takenAt: at(8, 0).toISOString(), total: late ? 196 : 214, ldl: late ? 122 : 138, hdl: 46, triglycerides: late ? 150 : 168, fasting: true });
+      readings.push({ id: uid(), kind: 'hba1c', takenAt: at(8, 0).toISOString(), percent: late ? 6.1 : 6.6 });
+    }
     // Fasting glucose every 2 days, post-meal on others
     if (i % 2 === 0) readings.push({ id: uid(), kind: 'bloodSugar', takenAt: at(7, 0).toISOString(), mgdl: Math.round(98 + (r() - 0.5) * 16), context: 'fasting' });
     else readings.push({ id: uid(), kind: 'bloodSugar', takenAt: at(14, 0).toISOString(), mgdl: Math.round(132 + (r() - 0.5) * 30), context: 'afterMeal' });

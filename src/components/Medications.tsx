@@ -513,7 +513,7 @@ export function LogDoseModal({ medication, slot, onClose }: { medication: Medica
 // Medication detail: dose timeline, relation to vitals, adherence, logs
 // ---------------------------------------------------------------------------
 
-type CompareKey = 'none' | 'bp' | 'hr' | 'pulse' | 'weight' | 'bmi' | 'bs';
+type CompareKey = 'none' | 'bp' | 'hr' | 'pulse' | 'spo2' | 'temp' | 'ldl' | 'a1c' | 'mood' | 'weight' | 'bmi' | 'bs';
 
 function MedicationDetail({ med }: { med: Medication }) {
   const { t, fmtDateTime, fmtNum, fmtDate } = useI18n();
@@ -569,6 +569,21 @@ function MedicationDetail({ med }: { med: Medication }) {
   } else if (compare === 'bs') {
     cmpData = inWin(m.bs).map((r) => ({ t: +new Date(r.takenAt), v: m.showG(r.mgdl) }));
     cmpSeries = [{ key: 'v', name: t('vital.bloodSugar'), color: p.bs, unit: m.gLabel, dp: m.gDp }];
+  } else if (compare === 'spo2') {
+    cmpData = inWin(m.spo2).map((r) => ({ t: +new Date(r.takenAt), v: r.percent }));
+    cmpSeries = [{ key: 'v', name: t('vital.spo2'), color: p.spo2, unit: '%' }];
+  } else if (compare === 'temp') {
+    cmpData = inWin(m.temp).map((r) => ({ t: +new Date(r.takenAt), v: m.showT(r.celsius) }));
+    cmpSeries = [{ key: 'v', name: t('vital.temperature'), color: p.temp, unit: m.tLabel, dp: 1 }];
+  } else if (compare === 'ldl') {
+    cmpData = inWin(m.chol.filter((r) => r.ldl != null)).map((r) => ({ t: +new Date(r.takenAt), v: m.showL(r.ldl!) }));
+    cmpSeries = [{ key: 'v', name: t('lab.ldl'), color: p.lipid, unit: m.gLabel, dp: m.lDp }];
+  } else if (compare === 'a1c') {
+    cmpData = inWin(m.a1c).map((r) => ({ t: +new Date(r.takenAt), v: r.percent }));
+    cmpSeries = [{ key: 'v', name: t('vital.hba1c'), color: p.a1c, unit: '%', dp: 1 }];
+  } else if (compare === 'mood') {
+    cmpData = inWin(m.mood).map((r) => ({ t: +new Date(r.takenAt), v: r.mood }));
+    cmpSeries = [{ key: 'v', name: t('vital.mood'), color: p.mood, unit: '1–5' }];
   }
 
   const adh = adherence([med], user.doseLogs, 30, now);
@@ -604,6 +619,11 @@ function MedicationDetail({ med }: { med: Medication }) {
             <option value="weight">{t('vital.weight')}</option>
             <option value="bmi">{t('vital.bmi')}</option>
             <option value="bs">{t('vital.bloodSugar')}</option>
+            <option value="spo2">{t('vital.spo2')}</option>
+            <option value="temp">{t('vital.temperature')}</option>
+            <option value="ldl">{t('lab.ldl')}</option>
+            <option value="a1c">{t('vital.hba1c')}</option>
+            <option value="mood">{t('vital.mood')}</option>
           </select>
         </div>
         {compare !== 'none' && (

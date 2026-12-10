@@ -22,9 +22,33 @@ export const METRIC_LABEL: Record<MetricKey, TKey> = {
   bs: 'vital.bloodSugar',
   weight: 'vital.weight',
   bmi: 'vital.bmi',
+  spo2: 'vital.spo2',
+  temp: 'vital.temperature',
+  chol: 'lab.total',
+  ldl: 'lab.ldl',
+  hdl: 'lab.hdl',
+  tg: 'lab.tg',
+  a1c: 'vital.hba1c',
+  mood: 'vital.mood',
 };
 
-const metricColor = (k: MetricKey, p: ChartPalette) => ({ sys: p.sys, dia: p.dia, hr: p.hr, pulse: p.pulse, bs: p.bs, weight: p.weight, bmi: p.bmi })[k];
+const metricColor = (k: MetricKey, p: ChartPalette) => ({
+    sys: p.sys,
+    dia: p.dia,
+    hr: p.hr,
+    pulse: p.pulse,
+    spo2: p.spo2,
+    temp: p.temp,
+    bs: p.bs,
+    weight: p.weight,
+    bmi: p.bmi,
+    chol: p.lipid,
+    ldl: p.lipid,
+    hdl: p.lipid,
+    tg: p.lipid,
+    a1c: p.a1c,
+    mood: p.mood,
+  })[k];
 
 type Window = '30d' | '90d' | '1y' | 'all' | 'custom';
 
@@ -71,7 +95,7 @@ export function AnalysisPage() {
   const [washout, setWashout] = useState(0);
   const [showReport, setShowReport] = useState(false);
 
-  const opts: MetricOptions = { bsContext, weightUnit: settings.weightUnit, glucoseUnit: settings.glucoseUnit };
+  const opts: MetricOptions = { bsContext, weightUnit: settings.weightUnit, glucoseUnit: settings.glucoseUnit, tempUnit: settings.tempUnit };
   const now = Date.now();
   const allTimes = user.readings.map((r) => +new Date(r.takenAt)).concat(user.medications.flatMap((m) => m.regimens.map((r) => +new Date(r.effectiveFrom))));
   const from =
@@ -100,7 +124,7 @@ export function AnalysisPage() {
   const series = useMemo(
     () => Object.fromEntries(metrics.map((k) => [k, metricSeries(user, k, opts).filter((pt) => pt.t >= from && pt.t <= to)])) as Record<MetricKey, { t: number; v: number }[]>,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [user, metrics, bsContext, settings.weightUnit, settings.glucoseUnit, from, to],
+    [user, metrics, bsContext, settings.weightUnit, settings.glucoseUnit, settings.tempUnit, from, to],
   );
 
   const doseRows = (m: Medication): ChartRow[] => {
@@ -151,7 +175,7 @@ export function AnalysisPage() {
           <div className="field">
             <span className="field-label">{t('an.measurements')}</span>
             <div className="row" style={{ gap: 8 }}>
-              {METRICS.map((k) => (
+              {METRICS.filter((k) => metrics.includes(k) || ['sys', 'dia', 'hr', 'pulse', 'bs', 'weight', 'bmi'].includes(k) || metricSeries(user, k, opts).length > 0).map((k) => (
                 <Chip key={k} on={metrics.includes(k)} color={metricColor(k, p)} onClick={() => setMetrics((l) => toggle(l, k))}>
                   {t(METRIC_LABEL[k])}
                 </Chip>
@@ -261,7 +285,7 @@ export function AnalysisPage() {
                       xDomain={xd}
                       syncId="analysis"
                       markers={markers}
-                      series={[{ key: 'v', name: t(METRIC_LABEL[k]), color: metricColor(k, p), unit: metricUnit(k, opts), dp: k === 'sys' || k === 'dia' || k === 'hr' || k === 'pulse' ? 0 : 1 }]}
+                      series={[{ key: 'v', name: t(METRIC_LABEL[k]), color: metricColor(k, p), unit: metricUnit(k, opts), dp: ['sys', 'dia', 'hr', 'pulse', 'spo2', 'mood'].includes(k) ? 0 : ['tg', 'chol', 'ldl', 'hdl'].includes(k) && settings.glucoseUnit === 'mgdl' ? 0 : ['tg', 'chol', 'ldl', 'hdl'].includes(k) ? 2 : 1 }]}
                     />
                   ) : (
                     <p className="faint">{t('common.noData')}</p>

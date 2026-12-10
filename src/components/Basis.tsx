@@ -2,7 +2,7 @@ import { useUser } from '../store/AppContext';
 import { useI18n, type TKey } from '../i18n';
 import { bmiScheme, bpUsesAdultThresholds, heartRateRange } from '../reference/ranges';
 
-export type BasisKind = 'bp' | 'hr' | 'pulse' | 'bmi' | 'bs';
+export type BasisKind = 'bp' | 'hr' | 'pulse' | 'bmi' | 'bs' | 'spo2' | 'temp' | 'lipid' | 'a1c';
 
 /**
  * Explains which published standard a reference range comes from, which age
@@ -52,6 +52,26 @@ export function ReferenceBasis({ kind }: { kind: BasisKind }) {
               : t('basis.pop.general', { eth });
       break;
     }
+    case 'spo2':
+      standard = t('basis.spo2.std');
+      ageGroup = t('basis.spo2.age');
+      population = t('basis.spo2.pop');
+      break;
+    case 'temp':
+      standard = t('basis.temp.std');
+      ageGroup = t('basis.temp.age');
+      population = t('basis.pop.all');
+      break;
+    case 'lipid':
+      standard = t('basis.lipid.std');
+      ageGroup = t('basis.lipid.age');
+      population = profile.sex === 'female' ? t('basis.lipid.popF') : t('basis.lipid.pop');
+      break;
+    case 'a1c':
+      standard = t('basis.a1c.std');
+      ageGroup = t('basis.a1c.age');
+      population = t('basis.a1c.pop');
+      break;
     case 'bs':
       standard = t('basis.bs.std');
       ageGroup = t('basis.bs.age');
