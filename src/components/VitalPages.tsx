@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useApp } from '../store/AppContext';
-import type { BloodSugarReading, GlucoseContext, Reading, VitalKind } from '../store/types';
+import type { BloodSugarReading, GlucoseContext, PulseReading, PulseSite, Reading, VitalKind } from '../store/types';
 import { useI18n, type TKey } from '../i18n';
 import {
   DIASTOLIC_BANDS,
@@ -18,9 +18,9 @@ import {
 import { cmToFtIn, refGlucose, round } from '../utils';
 import { TimeSeriesChart, type ChartRow, type RefLine } from './Charts';
 import { avg, useMetrics } from './metrics';
-import { ReadingModal, GLUCOSE_CONTEXTS } from './ReadingModal';
+import { HeightInput, ReadingModal, GLUCOSE_CONTEXTS, PULSE_SITES } from './ReadingModal';
 import { useChartPalette } from './theme';
-import { IconAlert, IconDrop, IconEdit, IconGauge, IconInfo, IconPlus, IconPulse, IconScale, IconTrash, IconBody } from './Icons';
+import { IconAlert, IconDrop, IconEdit, IconGauge, IconHeartPulse, IconPlus, IconPulse, IconScale, IconTrash } from './Icons';
 import { EmptyState, LevelBadge, RANGE_DAYS, RangeSelector, Stat, inRange, useNow, type RangeKey } from './UI';
 import { SourceList } from './Reference';
 import { ReferenceBasis } from './Basis';
@@ -430,7 +430,9 @@ function SingleVitalPage({
   extraHeader,
   extraCell,
   groups,
+  after,
 }: {
+  after?: ReactNode;
   groups?: Group[];
   title: string;
   kind: VitalKind;
@@ -516,6 +518,7 @@ function SingleVitalPage({
               }
             />
           </div>
+          {after}
           <div className="grid grid-wide">
             <ReadingsTable
               onEditKind={kind}
@@ -533,6 +536,7 @@ function SingleVitalPage({
           </div>
         </>
       )}
+      {!points.length && after}
     </>
   );
 }
@@ -570,6 +574,80 @@ export function HeartRatePage() {
   );
 }
 
+export function PulsePage() {
+  const { t } = useI18n();
+  const m = useMetrics();
+  const p = useChartPalette();
+  const [site, setSite] = useState<PulseSite | 'all'>('all');
+  const pts = m.pulse.filter((x) => site === 'all' || (x.site ?? 'other') === site);
+  const irregular = m.pulse.filter((x) => x.rhythm === 'irregular').length;
+  return (
+    <SingleVitalPage
+      title={t('nav.pulse')}
+      kind="pulse"
+      icon={<IconHeartPulse size={26} />}
+      color={p.pulse}
+      unit="bpm"
+      points={pts.map((x) => ({
+        id: x.id,
+        takenAt: x.takenAt,
+        v: x.bpm,
+        c: m.classifyHR(x.bpm),
+        extraLabelKey: x.rhythm ? `pulse.rhythm.${x.rhythm}` : undefined,
+        reading: x,
+      }))}
+      bands={heartRateBands(m.profile.age)}
+      filters={
+        <select className="input" style={{ width: 'auto', padding: '6px 10px' }} aria-label={t('pulse.site')} value={site} onChange={(e) => setSite(e.target.value as PulseSite | 'all')}>
+          <option value="all">{t('pulse.allSites')}</option>
+          {PULSE_SITES.map((s) => (
+            <option key={s} value={s}>
+              {t(`pulse.site.${s}` as TKey)}
+            </option>
+          ))}
+        </select>
+      }
+      before={
+        irregular > 0 ? (
+          <div className="notice warn" role="note">
+            <IconAlert size={18} />
+            <div>{t('pulse.irregularNote', { n: irregular })}</div>
+          </div>
+        ) : undefined
+      }
+      extraHeader={t('pulse.siteRhythm')}
+      extraCell={(pt) => {
+        const x = pt.reading as PulseReading | undefined;
+        if (!x) return '–';
+        const parts = [x.site ? t(`pulse.site.${x.site}` as TKey) : null, x.rhythm ? t(`pulse.rhythm.${x.rhythm}` as TKey) : null].filter(Boolean);
+        return parts.length ? parts.join(' · ') : '–';
+      }}
+      reference={<PulseReferenceCard age={m.profile.age} />}
+    />
+  );
+}
+
+export function PulseReferenceCard({ age, title }: { age: number; title?: string }) {
+  const { t } = useI18n();
+  const { groupKey, sourceId } = heartRateRange(age);
+  return (
+    <div className="card">
+      <div className="card-head">
+        <h2>{title ?? t('common.yourReference')}</h2>
+        <span className="pill">{t(groupKey as TKey)}</span>
+      </div>
+      <BandList bands={heartRateBands(age)} unit="bpm" />
+      <p className="faint">{t('pulse.refNote')}</p>
+      {age >= 16 && <p className="faint">{t('ref.hr.athletes')}</p>}
+      <p className="faint" style={{ marginBottom: 0 }}>
+        {t('common.referenceOnly')}
+      </p>
+      <ReferenceBasis kind="pulse" />
+      <SourceList ids={[sourceId]} />
+    </div>
+  );
+}
+
 export function WeightPage() {
   const { t } = useI18n();
   const { settings } = useApp();
@@ -580,7 +658,7 @@ export function WeightPage() {
   const { fmtNum } = useI18n();
   return (
     <SingleVitalPage
-      title={t('nav.weight')}
+      title={t('nav.weightBmi')}
       kind="weight"
       icon={<IconScale size={26} />}
       color={p.weight}
@@ -598,6 +676,7 @@ export function WeightPage() {
             ]
           : undefined
       }
+      after={<BmiSection />}
       extraHeader={m.profile.heightCm ? 'BMI' : undefined}
       extraCell={(pt) => {
         const b = m.bmi.find((y) => y.id === pt.id);
@@ -615,8 +694,15 @@ export function WeightPage() {
               <small>{m.wLabel}</small>
             </div>
           ) : (
-            <p className="muted">{m.scheme === 'child' ? t('ref.bmi.childNote') : t('vital.bmiNeedsHeight')}</p>
+            <p className="muted">{m.scheme === 'child' ? t('ref.bmi.childNote') : t('weight.needHeight')}</p>
           )}
+          {bmiBands(m.scheme).length > 0 && (
+            <>
+              <h3 style={{ margin: '14px 0 4px' }}>{t('vital.bmi')}</h3>
+              <BandList bands={bmiBands(m.scheme)} unit="kg/m²" dp={1} minus={0.1} />
+            </>
+          )}
+          {bmiNote(m.scheme) && <p className="muted">{t(bmiNote(m.scheme)!)}</p>}
           <p className="faint" style={{ marginBottom: 0 }}>
             {t('common.referenceOnly')}
           </p>
@@ -628,79 +714,79 @@ export function WeightPage() {
   );
 }
 
+const bmiNote = (s: string): TKey | null =>
+  s === 'asian' ? 'ref.bmi.asianNote' : s === 'niceLower' ? 'ref.bmi.niceNote' : s === 'child' ? 'ref.bmi.childNote' : null;
+
 export function formatHeight(cm: number, unit: 'cm' | 'ftin') {
   if (unit === 'cm') return `${round(cm, 1)} cm`;
   const { ft, inch } = cmToFtIn(cm);
   return `${ft}′ ${inch}″`;
 }
 
-export function BmiPage({ go }: { go: (p: string) => void }) {
-  const { t } = useI18n();
-  const { settings } = useApp();
+/** BMI over time, calculated from every weight reading and the person's height. Shown inside the weight section. */
+function BmiSection() {
+  const { t, fmtNum, fmtRelative } = useI18n();
+  const { settings, updateProfile } = useApp();
   const m = useMetrics();
   const p = useChartPalette();
+  const now = useNow(30000);
+  const [range, setRange] = useState<RangeKey>('90d');
+  const [h, setH] = useState('');
   const bands = bmiBands(m.scheme);
-  const noteKey: TKey | null =
-    m.scheme === 'asian' ? 'ref.bmi.asianNote' : m.scheme === 'niceLower' ? 'ref.bmi.niceNote' : m.scheme === 'child' ? 'ref.bmi.childNote' : null;
 
   if (!m.profile.heightCm) {
     return (
-      <>
-        <PageHead title={t('nav.bmi')} subtitle="kg/m²" />
-        <div className="card">
-          <EmptyState
-            icon={<IconBody size={26} />}
-            title={t('nav.bmi')}
-            hint={t('vital.bmiNeedsHeight')}
-            action={
-              <button className="btn primary" onClick={() => go('settings')}>
-                {t('nav.settings')}
-              </button>
-            }
-          />
+      <div className="card">
+        <div className="card-head">
+          <h2>{t('vital.bmi')}</h2>
         </div>
-      </>
+        <p className="muted">{t('weight.needHeight')}</p>
+        <form
+          className="row"
+          style={{ gap: 10, alignItems: 'flex-end' }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (Number(h) > 0) updateProfile({ heightCm: round(Number(h), 1) });
+          }}
+        >
+          <HeightInput id="bmi-height" unit={settings.heightUnit} value={h} onChange={setH} />
+          <button className="btn primary" type="submit" disabled={!(Number(h) > 0)}>
+            {t('common.save')}
+          </button>
+        </form>
+      </div>
     );
   }
 
+  const list = inRange(m.bmi, range, now);
+  const latest = m.bmi.at(-1);
+  const data: ChartRow[] = list.map((x) => ({ t: +new Date(x.takenAt), v: x.bmi }));
+  const levelOf = (v: number) => m.classifyBMI(v).level;
   return (
-    <SingleVitalPage
-      title={t('nav.bmi')}
-      kind="weight"
-      icon={<IconBody size={26} />}
-      color={p.bmi}
-      unit="kg/m²"
-      dp={1}
-      before={
-        <div className="notice">
-          <IconInfo size={18} />
-          {t('vital.bmiFromWeight', { height: formatHeight(m.profile.heightCm, settings.heightUnit) })}
+    <div className="card">
+      <div className="card-head">
+        <div className="row">
+          <h2>{t('vital.bmi')}</h2>
+          <LiveTag />
+          {latest && (
+            <span className="row" style={{ gap: 6 }}>
+              <b>{fmtNum(latest.bmi, 1)}</b> <span className="faint">kg/m²</span> <LevelBadge c={m.classifyBMI(latest.bmi)} />
+              <span className="faint">{fmtRelative(latest.takenAt)}</span>
+            </span>
+          )}
         </div>
-      }
-      points={m.bmi.map((x) => ({
-        id: x.id,
-        takenAt: x.takenAt,
-        v: x.bmi,
-        c: m.classifyBMI(x.bmi),
-        reading: m.weight.find((w) => w.id === x.id),
-      }))}
-      bands={bands.length ? bands : undefined}
-      reference={
-        <div className="card">
-          <div className="card-head">
-            <h2>{t('common.yourReference')}</h2>
-            <span className="pill">{t(`eth.${m.profile.ethnicity}` as TKey)}</span>
-          </div>
-          {bands.length > 0 && <BandList bands={bands} unit="kg/m²" dp={1} minus={0.1} />}
-          {noteKey && <p className="muted">{t(noteKey)}</p>}
-          <p className="faint" style={{ marginBottom: 0 }}>
-            {t('common.referenceOnly')}
-          </p>
-          <ReferenceBasis kind="bmi" />
-          <SourceList ids={bmiSchemeSources(m.scheme)} />
-        </div>
-      }
-    />
+        <RangeSelector value={range} onChange={setRange} />
+      </div>
+      <p className="faint" style={{ marginTop: 0 }}>
+        {t('vital.bmiFromWeight', { height: formatHeight(m.profile.heightCm, settings.heightUnit) })}
+      </p>
+      <TimeSeriesChart
+        data={data}
+        xDomain={xDomainFor(range, now, m.bmi.map((x) => +new Date(x.takenAt)))}
+        bands={bands.length ? bands : undefined}
+        series={[{ key: 'v', name: t('vital.bmi'), color: p.bmi, unit: 'kg/m²', dp: 1, levelOf }]}
+      />
+    </div>
   );
 }
 

@@ -9,7 +9,7 @@ import { useMetrics } from './metrics';
 import { useChartPalette } from './theme';
 import { ReadingModal } from './ReadingModal';
 import { ScheduleList } from './Medications';
-import { IconBody, IconDrop, IconGauge, IconPill, IconPulse, IconScale } from './Icons';
+import { IconBody, IconDrop, IconGauge, IconHeartPulse, IconPill, IconPulse, IconScale } from './Icons';
 import { LevelBadge, Ring, useNow } from './UI';
 
 function VitalCard({
@@ -67,6 +67,7 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
 
   const bp = last(m.bp);
   const hr = last(m.hr);
+  const pr = last(m.pulse);
   const w = last(m.weight);
   const b = last(m.bmi);
   const bs = last(m.bs);
@@ -98,6 +99,9 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
           </button>
           <button className="btn sm" onClick={() => setAdding('heartRate')}>
             <IconPulse size={14} /> {t('vital.heartRate')}
+          </button>
+          <button className="btn sm" onClick={() => setAdding('pulse')}>
+            <IconHeartPulse size={14} /> {t('vital.pulseRate')}
           </button>
           <button className="btn sm" onClick={() => setAdding('bloodSugar')}>
             <IconDrop size={14} /> {t('vital.bloodSugar')}
@@ -132,6 +136,17 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
           onClick={() => go('heartRate')}
         />
         <VitalCard
+          title={t('vital.pulseRate')}
+          icon={<IconHeartPulse size={16} />}
+          color={p.pulse}
+          value={pr ? String(pr.bpm) : undefined}
+          unit="bpm"
+          c={pr && m.classifyHR(pr.bpm)}
+          when={pr?.takenAt}
+          spark={tail(m.pulse, (x) => x.bpm)}
+          onClick={() => go('pulse')}
+        />
+        <VitalCard
           title={t('vital.bloodSugar')}
           icon={<IconDrop size={16} />}
           color={p.bs}
@@ -161,7 +176,7 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
           c={b && m.classifyBMI(b.bmi)}
           when={b?.takenAt}
           spark={m.bmi.slice(-20).map((x) => ({ t: +new Date(x.takenAt), v: x.bmi }))}
-          onClick={() => go('bmi')}
+          onClick={() => go('weight')}
         />
         <div className="card vital-card" onClick={() => go('medications')} role="button" tabIndex={0}>
           <div className="top">

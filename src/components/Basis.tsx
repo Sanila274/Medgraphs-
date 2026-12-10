@@ -2,7 +2,7 @@ import { useUser } from '../store/AppContext';
 import { useI18n, type TKey } from '../i18n';
 import { bmiScheme, bpUsesAdultThresholds, heartRateRange } from '../reference/ranges';
 
-export type BasisKind = 'bp' | 'hr' | 'bmi' | 'bs';
+export type BasisKind = 'bp' | 'hr' | 'pulse' | 'bmi' | 'bs';
 
 /**
  * Explains which published standard a reference range comes from, which age
@@ -29,9 +29,11 @@ export function ReferenceBasis({ kind }: { kind: BasisKind }) {
       }
       population = t('basis.pop.all');
       break;
-    case 'hr': {
+    case 'hr':
+    case 'pulse': {
       const r = heartRateRange(age);
       standard = r.sourceId === 'aha_pals' ? t('basis.hr.child') : t('basis.hr.adult');
+      if (kind === 'pulse') standard += ' · ' + t('basis.pulse.same');
       ageGroup = t(r.groupKey as TKey);
       population = t('basis.pop.all');
       break;

@@ -18,12 +18,13 @@ export const METRIC_LABEL: Record<MetricKey, TKey> = {
   sys: 'vital.systolic',
   dia: 'vital.diastolic',
   hr: 'vital.heartRate',
+  pulse: 'vital.pulseRate',
   bs: 'vital.bloodSugar',
   weight: 'vital.weight',
   bmi: 'vital.bmi',
 };
 
-const metricColor = (k: MetricKey, p: ChartPalette) => ({ sys: p.sys, dia: p.dia, hr: p.hr, bs: p.bs, weight: p.weight, bmi: p.bmi })[k];
+const metricColor = (k: MetricKey, p: ChartPalette) => ({ sys: p.sys, dia: p.dia, hr: p.hr, pulse: p.pulse, bs: p.bs, weight: p.weight, bmi: p.bmi })[k];
 
 type Window = '30d' | '90d' | '1y' | 'all' | 'custom';
 
@@ -260,7 +261,7 @@ export function AnalysisPage() {
                       xDomain={xd}
                       syncId="analysis"
                       markers={markers}
-                      series={[{ key: 'v', name: t(METRIC_LABEL[k]), color: metricColor(k, p), unit: metricUnit(k, opts), dp: k === 'sys' || k === 'dia' || k === 'hr' ? 0 : 1 }]}
+                      series={[{ key: 'v', name: t(METRIC_LABEL[k]), color: metricColor(k, p), unit: metricUnit(k, opts), dp: k === 'sys' || k === 'dia' || k === 'hr' || k === 'pulse' ? 0 : 1 }]}
                     />
                   ) : (
                     <p className="faint">{t('common.noData')}</p>
@@ -435,7 +436,7 @@ th{background:#f1f5f9}.notice{border:2px solid #d97706;background:#fffbeb;paddin
 
         {report.map((r) => {
           const unit = metricUnit(r.metric, opts);
-          const dp = r.metric === 'sys' || r.metric === 'dia' || r.metric === 'hr' ? 1 : 2;
+          const dp = r.metric === 'sys' || r.metric === 'dia' || r.metric === 'hr' || r.metric === 'pulse' ? 1 : 2;
           return (
             <section key={r.medication.id + r.metric} style={{ marginTop: 22 }}>
               <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>

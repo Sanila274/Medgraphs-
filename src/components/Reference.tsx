@@ -4,7 +4,7 @@ import { useMetrics } from './metrics';
 import { useApp } from '../store/AppContext';
 import { refGlucose } from '../utils';
 import { LevelBadge } from './UI';
-import { BpReferenceCard, PageHead } from './VitalPages';
+import { BpReferenceCard, PageHead, PulseReferenceCard } from './VitalPages';
 import { IconInfo } from './Icons';
 import { ReferenceBasis } from './Basis';
 
@@ -65,6 +65,8 @@ export function ReferencePage() {
           <ReferenceBasis kind="hr" />
           <SourceList ids={[hr.sourceId]} />
         </div>
+
+        <PulseReferenceCard age={age} title={t('vital.pulseRate')} />
 
         <div className="card">
           <div className="card-head">

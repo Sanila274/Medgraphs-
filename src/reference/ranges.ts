@@ -38,7 +38,7 @@ export const SOURCES: Record<string, Source> = {
   },
   aha_hr: {
     id: 'aha_hr',
-    title: 'American Heart Association: All About Heart Rate (adult resting 60–100 bpm)',
+    title: 'American Heart Association: All About Heart Rate (Pulse) (adult resting 60–100 bpm)',
     url: 'https://www.heart.org/en/health-topics/high-blood-pressure/the-facts-about-high-blood-pressure/all-about-heart-rate-pulse',
   },
   aha_pals: {

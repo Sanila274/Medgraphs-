@@ -1256,3 +1256,21 @@ table.table {
     padding-bottom: 90px;
   }
 }
+
+/* Live BMI under the weight field */
+.bmi-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg-soft);
+}
+.bmi-preview .k {
+  font-size: 0.82rem;
+  color: var(--text-2);
+}
+.bmi-preview b {
+  font-size: 1.15rem;
+}

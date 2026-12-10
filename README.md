@@ -5,10 +5,11 @@ A web app for tracking your vitals and medications with live graphs.
 ## What it does
 
 - **Profile first.** On first launch you enter a username, age and ethnicity (plus optional sex and height). These pick the right reference ranges. Several profiles can live on one device.
-- **Vitals with graphs over time.** Blood pressure, heart rate, blood sugar, weight and BMI. Each section has a time-range picker (7 days to all time), stats, a history table and a graph that updates the moment you save a reading.
+- **Vitals with graphs over time.** Blood pressure, heart rate, pulse rate, blood sugar, weight and BMI. Each section has a time-range picker (7 days to all time), stats, a history table and a graph that updates the moment you save a reading.
   - **Blood pressure** shows systolic and diastolic together, and each one on its own graph, with the AHA/ACC category bands shaded.
   - **Blood sugar** records the context (fasting, before meal, 2 h after meal, random, bedtime) and draws one line per context. mg/dL or mmol/L.
-  - **BMI** is calculated from your weight readings and height, with the healthy weight range for your height.
+  - **Weight & BMI** are one section. BMI is calculated automatically from every weight you enter (the weight form shows it live, and asks for your height once if it is missing), with its own chart and the healthy weight range for your height.
+  - **Pulse rate** is its own section, apart from heart rate: record where it was taken (wrist, neck, oximeter, BP monitor, smartwatch) and whether the rhythm was regular or irregular. It uses the same AHA/PALS resting ranges and appears in the analysis and past records.
 - **Medications.** Add a medicine with dose, unit and frequency (OD, BID, TDS, QID, Q8H, Q12H, QHS, weekly, PRN) and dose times. Each scheduled dose can be marked *Taken* (time comes from the phone clock, editable) or *Not taken*, and lateness is shown. Doctors' **dose changes** are added as a new dose with a start time; the history keeps every change. The detail view shows dose over time with a marker at each change, a vital (BP, heart rate, sugar, weight, BMI) on the same time axis to see how it responded, and a 30-day adherence chart.
 - **Device time.** Every entry defaults to the device's current date, time and time zone.
 - **Reference ranges** (reference only, not a diagnosis), adjusted for age and ethnicity:

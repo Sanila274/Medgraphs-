@@ -4,8 +4,8 @@ import { addDays, bmiFrom, kgTo, mgdlTo, startOfDay } from '../utils';
 import type { GlucoseUnit, WeightUnit } from '../store/types';
 import { pearson, summarize, welch, type Comparison, type Correlation, type Summary } from './stats';
 
-export type MetricKey = 'sys' | 'dia' | 'hr' | 'bs' | 'weight' | 'bmi';
-export const METRICS: MetricKey[] = ['sys', 'dia', 'hr', 'bs', 'weight', 'bmi'];
+export type MetricKey = 'sys' | 'dia' | 'hr' | 'pulse' | 'bs' | 'weight' | 'bmi';
+export const METRICS: MetricKey[] = ['sys', 'dia', 'hr', 'pulse', 'bs', 'weight', 'bmi'];
 
 export interface MetricPoint {
   t: number;
@@ -24,6 +24,7 @@ export function metricUnit(key: MetricKey, o: MetricOptions): string {
     case 'dia':
       return 'mmHg';
     case 'hr':
+    case 'pulse':
       return 'bpm';
     case 'bs':
       return o.glucoseUnit === 'mgdl' ? 'mg/dL' : 'mmol/L';
@@ -41,6 +42,7 @@ export function metricSeries(user: UserData, key: MetricKey, o: MetricOptions): 
     if (r.kind === 'bloodPressure' && key === 'sys') out.push({ t, v: r.systolic });
     else if (r.kind === 'bloodPressure' && key === 'dia') out.push({ t, v: r.diastolic });
     else if (r.kind === 'heartRate' && key === 'hr') out.push({ t, v: r.bpm });
+    else if (r.kind === 'pulse' && key === 'pulse') out.push({ t, v: r.bpm });
     else if (r.kind === 'bloodSugar' && key === 'bs' && (o.bsContext === 'all' || (r as BloodSugarReading).context === o.bsContext))
       out.push({ t, v: mgdlTo(r.mgdl, o.glucoseUnit) });
     else if (r.kind === 'weight' && key === 'weight') out.push({ t, v: kgTo(r.kg, o.weightUnit) });

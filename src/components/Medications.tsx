@@ -468,7 +468,7 @@ export function LogDoseModal({ medication, slot, onClose }: { medication: Medica
 // Medication detail: dose timeline, relation to vitals, adherence, logs
 // ---------------------------------------------------------------------------
 
-type CompareKey = 'none' | 'bp' | 'hr' | 'weight' | 'bmi' | 'bs';
+type CompareKey = 'none' | 'bp' | 'hr' | 'pulse' | 'weight' | 'bmi' | 'bs';
 
 function MedicationDetail({ med }: { med: Medication }) {
   const { t, fmtDateTime, fmtNum, fmtDate } = useI18n();
@@ -512,6 +512,9 @@ function MedicationDetail({ med }: { med: Medication }) {
   } else if (compare === 'hr') {
     cmpData = inWin(m.hr).map((r) => ({ t: +new Date(r.takenAt), v: r.bpm }));
     cmpSeries = [{ key: 'v', name: t('vital.heartRate'), color: p.hr, unit: 'bpm' }];
+  } else if (compare === 'pulse') {
+    cmpData = inWin(m.pulse).map((r) => ({ t: +new Date(r.takenAt), v: r.bpm }));
+    cmpSeries = [{ key: 'v', name: t('vital.pulseRate'), color: p.pulse, unit: 'bpm' }];
   } else if (compare === 'weight') {
     cmpData = inWin(m.weight).map((r) => ({ t: +new Date(r.takenAt), v: m.showW(r.kg) }));
     cmpSeries = [{ key: 'v', name: t('vital.weight'), color: p.weight, unit: m.wLabel, dp: 1 }];
@@ -552,6 +555,7 @@ function MedicationDetail({ med }: { med: Medication }) {
             <option value="none">{t('med.none')}</option>
             <option value="bp">{t('vital.bloodPressure')}</option>
             <option value="hr">{t('vital.heartRate')}</option>
+            <option value="pulse">{t('vital.pulseRate')}</option>
             <option value="weight">{t('vital.weight')}</option>
             <option value="bmi">{t('vital.bmi')}</option>
             <option value="bs">{t('vital.bloodSugar')}</option>
