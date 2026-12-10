@@ -42,6 +42,8 @@ export interface Settings {
   tempUnit: TempUnit;
   reminders: ReminderSettings;
   lock: LockSettings;
+  /** Preferred unit per lab test id (default unit when missing). */
+  labUnits?: Record<string, string>;
 }
 
 export type TempUnit = 'c' | 'f';
@@ -79,7 +81,8 @@ export type VitalKind =
   | 'temperature'
   | 'cholesterol'
   | 'hba1c'
-  | 'mood';
+  | 'mood'
+  | 'lab';
 
 export type TempSite = 'oral' | 'ear' | 'forehead' | 'armpit' | 'other';
 
@@ -152,6 +155,24 @@ export interface MoodReading extends BaseReading {
   severity?: number;
 }
 
+/** Any other lab test from the catalog (src/reference/labs.ts). */
+export interface LabReading extends BaseReading {
+  kind: 'lab';
+  /** Catalog test id. */
+  test: string;
+  /** Number in the test's default unit (numeric tests). */
+  value?: number;
+  /** Answer for tests whose result is a word (negative, 1+, …). */
+  qual?: string;
+  /** Unit the value was entered in, as shown on the report. */
+  unit?: string;
+  /** Reference range printed on the report, in the default unit. */
+  refLo?: number;
+  refHi?: number;
+  /** How it was entered. */
+  via?: 'manual' | 'scan';
+}
+
 export interface BloodPressureReading extends BaseReading {
   kind: 'bloodPressure';
   systolic: number;
@@ -174,6 +195,7 @@ export type Reading =
   | CholesterolReading
   | Hba1cReading
   | MoodReading
+  | LabReading
   | BloodPressureReading | BloodSugarReading;
 
 export type Frequency = 'OD' | 'BID' | 'TDS' | 'QID' | 'Q12H' | 'Q8H' | 'QHS' | 'WEEKLY' | 'PRN';

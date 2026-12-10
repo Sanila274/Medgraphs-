@@ -24,6 +24,7 @@ const KIND_LABEL: Record<VitalKind, TKey> = {
   cholesterol: 'vital.cholesterol',
   hba1c: 'vital.hba1c',
   mood: 'vital.mood',
+  lab: 'nav.labTests',
 };
 const KIND_PAGE: Partial<Record<VitalKind, string>> = { mood: 'mood', spo2: 'spo2', temperature: 'temperature' };
 

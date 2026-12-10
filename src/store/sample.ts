@@ -61,7 +61,22 @@ export function sampleData(base: UserData): UserData {
       const late = i === 75;
       readings.push({ id: uid(), kind: 'cholesterol', takenAt: at(8, 0).toISOString(), total: late ? 196 : 214, ldl: late ? 122 : 138, hdl: 46, triglycerides: late ? 150 : 168, fasting: true });
       readings.push({ id: uid(), kind: 'hba1c', takenAt: at(8, 0).toISOString(), percent: late ? 6.1 : 6.6 });
+      const lab = (test: string, value: number, unit?: string) =>
+        readings.push({ id: uid(), kind: 'lab', test, value, unit, takenAt: at(8, 0).toISOString(), via: 'manual' });
+      const word = (test: string, qual: string) => readings.push({ id: uid(), kind: 'lab', test, qual, takenAt: at(8, 0).toISOString(), via: 'manual' });
+      lab('hb', late ? 13.1 : 12.4, 'g/dL');
+      lab('wbc', late ? 6.8 : 7.9, '×10³/µL');
+      lab('plt', late ? 262 : 241, '×10³/µL');
+      lab('tsh', late ? 2.4 : 4.6, 'mU/L');
+      lab('creat', late ? 0.92 : 0.98, 'mg/dL');
+      lab('egfr', late ? 88 : 84, 'mL/min/1.73m²');
+      lab('alt', late ? 31 : 44, 'U/L');
+      lab('vitd', late ? 31 : 19, 'ng/mL');
+      word('u_protein', 'negative');
+      word('u_glucose', 'negative');
     }
+    // A thyroid recheck in between
+    if (i === 40) readings.push({ id: uid(), kind: 'lab', test: 'tsh', value: 3.3, unit: 'mU/L', takenAt: at(8, 0).toISOString(), via: 'manual' });
     // Fasting glucose every 2 days, post-meal on others
     if (i % 2 === 0) readings.push({ id: uid(), kind: 'bloodSugar', takenAt: at(7, 0).toISOString(), mgdl: Math.round(98 + (r() - 0.5) * 16), context: 'fasting' });
     else readings.push({ id: uid(), kind: 'bloodSugar', takenAt: at(14, 0).toISOString(), mgdl: Math.round(132 + (r() - 0.5) * 30), context: 'afterMeal' });

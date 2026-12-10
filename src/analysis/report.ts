@@ -2,10 +2,13 @@ import type { BloodSugarReading, GlucoseContext, Medication, Regimen, UserData }
 import { dailyDose, regimenAt, slotsForDay, sortedRegimens } from '../store/medication';
 import { addDays, bmiFrom, kgTo, lipidTo, mgdlTo, startOfDay, tempTo } from '../utils';
 import type { GlucoseUnit, WeightUnit } from '../store/types';
+import { LAB_BY_ID, fromCanonical, labUnits } from '../reference/labs';
 import { pearson, summarize, welch, type Comparison, type Correlation, type Summary } from './stats';
 
-export type MetricKey = 'sys' | 'dia' | 'hr' | 'pulse' | 'spo2' | 'temp' | 'bs' | 'weight' | 'bmi' | 'chol' | 'ldl' | 'hdl' | 'tg' | 'a1c' | 'mood';
-export const METRICS: MetricKey[] = ['sys', 'dia', 'hr', 'pulse', 'spo2', 'temp', 'bs', 'weight', 'bmi', 'chol', 'ldl', 'hdl', 'tg', 'a1c', 'mood'];
+export type BaseMetric = 'sys' | 'dia' | 'hr' | 'pulse' | 'spo2' | 'temp' | 'bs' | 'weight' | 'bmi' | 'chol' | 'ldl' | 'hdl' | 'tg' | 'a1c' | 'mood';
+/** Any catalog lab test can be analysed too, as `lab:<test id>`. */
+export type MetricKey = BaseMetric | `lab:${string}`;
+export const METRICS: BaseMetric[] = ['sys', 'dia', 'hr', 'pulse', 'spo2', 'temp', 'bs', 'weight', 'bmi', 'chol', 'ldl', 'hdl', 'tg', 'a1c', 'mood'];
 
 export interface MetricPoint {
   t: number;
@@ -17,10 +20,22 @@ export interface MetricOptions {
   weightUnit: WeightUnit;
   glucoseUnit: GlucoseUnit;
   tempUnit?: 'c' | 'f';
+  /** Preferred unit per lab test. */
+  labUnits?: Record<string, string>;
 }
 
+export const isLabMetric = (k: MetricKey): k is `lab:${string}` => k.startsWith('lab:');
+export const labMetricTest = (k: MetricKey) => (isLabMetric(k) ? LAB_BY_ID[k.slice(4)] : undefined);
+export const labMetricUnit = (k: MetricKey, o: MetricOptions) => {
+  const test = labMetricTest(k);
+  if (!test) return '';
+  const u = o.labUnits?.[test.id];
+  return u && labUnits(test).includes(u) ? u : test.unit;
+};
+
 export function metricUnit(key: MetricKey, o: MetricOptions): string {
-  switch (key) {
+  if (isLabMetric(key)) return labMetricTest(key)?.titer ? 'titre' : labMetricUnit(key, o);
+  switch (key as BaseMetric) {
     case 'sys':
     case 'dia':
       return 'mmHg';
@@ -50,8 +65,14 @@ export function metricUnit(key: MetricKey, o: MetricOptions): string {
 
 export function metricSeries(user: UserData, key: MetricKey, o: MetricOptions): MetricPoint[] {
   const out: MetricPoint[] = [];
+  const lab = labMetricTest(key);
+  const lu = labMetricUnit(key, o);
   for (const r of user.readings) {
     const t = +new Date(r.takenAt);
+    if (lab) {
+      if (r.kind === 'lab' && r.test === lab.id && r.value != null) out.push({ t, v: lab.titer ? r.value : fromCanonical(lab, r.value, lu) });
+      continue;
+    }
     if (r.kind === 'bloodPressure' && key === 'sys') out.push({ t, v: r.systolic });
     else if (r.kind === 'bloodPressure' && key === 'dia') out.push({ t, v: r.diastolic });
     else if (r.kind === 'heartRate' && key === 'hr') out.push({ t, v: r.bpm });

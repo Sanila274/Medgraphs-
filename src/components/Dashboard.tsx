@@ -1,5 +1,7 @@
+import { latestLabFlags, useLabFormat } from './LabTests';
+import { LAB_BY_ID, labName, labUnits } from '../reference/labs';
 import { useState, type ReactNode } from 'react';
-import { useUser } from '../store/AppContext';
+import { useApp, useUser } from '../store/AppContext';
 import type { VitalKind } from '../store/types';
 import { adherence } from '../store/medication';
 import { useI18n, type TKey } from '../i18n';
@@ -9,7 +11,7 @@ import { useMetrics } from './metrics';
 import { useChartPalette } from './theme';
 import { ReadingModal } from './ReadingModal';
 import { ScheduleList } from './Medications';
-import { IconBody, IconDrop, IconFlask, IconGauge, IconHeartPulse, IconPill, IconPulse, IconScale, IconSmile, IconThermometer, IconWind } from './Icons';
+import { IconBody, IconDrop, IconFlask, IconGauge, IconHeartPulse, IconPill, IconPulse, IconScale, IconSmile, IconThermometer, IconWind, IconTestTube } from './Icons';
 import { MOOD_FACES } from './ReadingModal';
 import { LevelBadge, Ring, useNow } from './UI';
 
@@ -57,7 +59,7 @@ function VitalCard({
 }
 
 export function Dashboard({ go }: { go: (page: string) => void }) {
-  const { t, fmtNum, fmtDate } = useI18n();
+  const { t, fmtNum, fmtDate, lang } = useI18n();
   const user = useUser();
   const m = useMetrics();
   const p = useChartPalette();
@@ -77,6 +79,9 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
   const w = last(m.weight);
   const b = last(m.bmi);
   const bs = last(m.bs);
+  const labFlags = latestLabFlags(user.readings, user.profile.sex, 4);
+  const fmtLabValue = useLabFormat();
+  const { settings } = useApp();
   const activeMeds = user.medications.filter((x) => !x.stoppedAt);
   const adh = adherence(activeMeds, user.doseLogs, 7, now);
   const sched = adh.reduce((a, d) => a + d.scheduled, 0);
@@ -243,6 +248,33 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
             spark={tail(m.mood, (x) => x.mood)}
             onClick={() => go('mood')}
           />
+        )}
+        {labFlags.length > 0 && (
+          <div className="card vital-card" onClick={() => go('labTests')} role="button" tabIndex={0}>
+            <div className="top">
+              <div className="title">
+                <span className="icon-bubble" style={{ background: `color-mix(in srgb, ${p.lab} 14%, transparent)`, color: p.lab }}>
+                  <IconTestTube size={16} />
+                </span>
+                {t('nav.labTests')}
+              </div>
+            </div>
+            <div className="dash-labs">
+              {labFlags.map(({ r, c }) => {
+                const test = LAB_BY_ID[r.test];
+                const u = settings.labUnits?.[test.id] && labUnits(test).includes(settings.labUnits[test.id]) ? settings.labUnits[test.id] : test.unit;
+                return (
+                  <div key={r.id} className="dash-lab">
+                    <span className="name">{labName(test, lang.code)}</span>
+                    <b className="num nowrap">
+                      {fmtLabValue(test, r, u)} {!test.qual && !test.titer && <small className="faint">{u}</small>}
+                    </b>
+                    <LevelBadge c={c} />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         )}
         <div className="card vital-card" onClick={() => go('medications')} role="button" tabIndex={0}>
           <div className="top">

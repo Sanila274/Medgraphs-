@@ -3,7 +3,7 @@ import { useApp, useUser } from '../store/AppContext';
 import type { GlucoseContext, Medication } from '../store/types';
 import { sortedRegimens, dailyDose } from '../store/medication';
 import { useI18n, type TKey } from '../i18n';
-import { METRICS, buildReport, metricSeries, metricUnit, type DrugMetricReport, type MetricKey, type MetricOptions, type Period } from '../analysis/report';
+import { METRICS, buildReport, isLabMetric, labMetricTest, labMetricUnit, type BaseMetric, metricSeries, metricUnit, type DrugMetricReport, type MetricKey, type MetricOptions, type Period } from '../analysis/report';
 import { mean } from '../analysis/stats';
 import { downloadFile, fromLocalInput, localDateKey, toLocalInput } from '../utils';
 import { TimeSeriesChart, type ChartRow, type Marker } from './Charts';
@@ -12,9 +12,11 @@ import { PageHead } from './VitalPages';
 import { GLUCOSE_CONTEXTS } from './ReadingModal';
 import { unitLabel } from './Medications';
 import { EmptyState, Segmented } from './UI';
+import { LAB_BY_ID, labDp, labName } from '../reference/labs';
+import type { LabReading } from '../store/types';
 import { IconAlert, IconDownload, IconPulse } from './Icons';
 
-export const METRIC_LABEL: Record<MetricKey, TKey> = {
+export const METRIC_LABEL: Record<BaseMetric, TKey> = {
   sys: 'vital.systolic',
   dia: 'vital.diastolic',
   hr: 'vital.heartRate',
@@ -32,7 +34,8 @@ export const METRIC_LABEL: Record<MetricKey, TKey> = {
   mood: 'vital.mood',
 };
 
-const metricColor = (k: MetricKey, p: ChartPalette) => ({
+const metricColor = (k: MetricKey, p: ChartPalette) => (isLabMetric(k) ? p.lab : baseColor(k as BaseMetric, p));
+const baseColor = (k: BaseMetric, p: ChartPalette) => ({
     sys: p.sys,
     dia: p.dia,
     hr: p.hr,
@@ -49,6 +52,21 @@ const metricColor = (k: MetricKey, p: ChartPalette) => ({
     a1c: p.a1c,
     mood: p.mood,
   })[k];
+
+/** Label of any metric, lab tests included. */
+function useMetricLabel() {
+  const { t, lang } = useI18n();
+  return (k: MetricKey) => {
+    const test = labMetricTest(k);
+    return test ? labName(test, lang.code) : t(METRIC_LABEL[k as BaseMetric]);
+  };
+}
+
+const metricDp = (k: MetricKey, mgdl: boolean, opts: MetricOptions) => {
+  const test = labMetricTest(k);
+  if (test) return test.titer ? 0 : labDp(test, labMetricUnit(k, opts));
+  return ['sys', 'dia', 'hr', 'pulse', 'spo2', 'mood'].includes(k) ? 0 : ['tg', 'chol', 'ldl', 'hdl'].includes(k) && mgdl ? 0 : ['tg', 'chol', 'ldl', 'hdl'].includes(k) ? 2 : 1;
+};
 
 type Window = '30d' | '90d' | '1y' | 'all' | 'custom';
 
@@ -95,7 +113,12 @@ export function AnalysisPage() {
   const [washout, setWashout] = useState(0);
   const [showReport, setShowReport] = useState(false);
 
-  const opts: MetricOptions = { bsContext, weightUnit: settings.weightUnit, glucoseUnit: settings.glucoseUnit, tempUnit: settings.tempUnit };
+  const opts: MetricOptions = { bsContext, weightUnit: settings.weightUnit, glucoseUnit: settings.glucoseUnit, tempUnit: settings.tempUnit, labUnits: settings.labUnits };
+  const label = useMetricLabel();
+  const labKeys = useMemo(
+    () => [...new Set(user.readings.filter((r) => r.kind === 'lab' && r.value != null && LAB_BY_ID[r.test] && !LAB_BY_ID[r.test].qual).map((r) => `lab:${(r as LabReading).test}` as MetricKey))],
+    [user.readings],
+  );
   const now = Date.now();
   const allTimes = user.readings.map((r) => +new Date(r.takenAt)).concat(user.medications.flatMap((m) => m.regimens.map((r) => +new Date(r.effectiveFrom))));
   const from =
@@ -175,9 +198,9 @@ export function AnalysisPage() {
           <div className="field">
             <span className="field-label">{t('an.measurements')}</span>
             <div className="row" style={{ gap: 8 }}>
-              {METRICS.filter((k) => metrics.includes(k) || ['sys', 'dia', 'hr', 'pulse', 'bs', 'weight', 'bmi'].includes(k) || metricSeries(user, k, opts).length > 0).map((k) => (
+              {[...METRICS.filter((k) => metrics.includes(k) || ['sys', 'dia', 'hr', 'pulse', 'bs', 'weight', 'bmi'].includes(k) || metricSeries(user, k, opts).length > 0), ...labKeys].map((k) => (
                 <Chip key={k} on={metrics.includes(k)} color={metricColor(k, p)} onClick={() => setMetrics((l) => toggle(l, k))}>
-                  {t(METRIC_LABEL[k])}
+                  {label(k)}
                 </Chip>
               ))}
             </div>
@@ -268,14 +291,14 @@ export function AnalysisPage() {
                   syncId="analysis"
                   markers={markers}
                   refLines={[{ y: 0, color: p.axis }]}
-                  series={metrics.map((k) => ({ key: k, name: t(METRIC_LABEL[k]), color: metricColor(k, p), unit: '%', dp: 1 }))}
+                  series={metrics.map((k) => ({ key: k, name: label(k), color: metricColor(k, p), unit: '%', dp: 1 }))}
                 />
               </div>
             ) : (
               metrics.map((k) => (
                 <div key={k}>
                   <h3 style={{ marginBottom: 6 }}>
-                    {t(METRIC_LABEL[k])} <span className="faint">({metricUnit(k, opts)})</span>
+                    {label(k)} <span className="faint">({metricUnit(k, opts)})</span>
                   </h3>
                   {series[k].length ? (
                     <TimeSeriesChart
@@ -285,7 +308,7 @@ export function AnalysisPage() {
                       xDomain={xd}
                       syncId="analysis"
                       markers={markers}
-                      series={[{ key: 'v', name: t(METRIC_LABEL[k]), color: metricColor(k, p), unit: metricUnit(k, opts), dp: ['sys', 'dia', 'hr', 'pulse', 'spo2', 'mood'].includes(k) ? 0 : ['tg', 'chol', 'ldl', 'hdl'].includes(k) && settings.glucoseUnit === 'mgdl' ? 0 : ['tg', 'chol', 'ldl', 'hdl'].includes(k) ? 2 : 1 }]}
+                      series={[{ key: 'v', name: label(k), color: metricColor(k, p), unit: metricUnit(k, opts), dp: metricDp(k, settings.glucoseUnit === 'mgdl', opts) }]}
                     />
                   ) : (
                     <p className="faint">{t('common.noData')}</p>
@@ -368,6 +391,7 @@ function StatisticalReport({
   onClose: () => void;
 }) {
   const { t, fmtDate, fmtDateTime, fmtNum } = useI18n();
+  const label = useMetricLabel();
   const user = useUser();
   const ref = useRef<HTMLDivElement>(null);
   const generated = new Date();
@@ -465,7 +489,7 @@ th{background:#f1f5f9}.notice{border:2px solid #d97706;background:#fffbeb;paddin
             <section key={r.medication.id + r.metric} style={{ marginTop: 22 }}>
               <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span className="med-dot" style={{ background: r.medication.color, width: 10, height: 10, borderRadius: 5, display: 'inline-block' }} />
-                {r.medication.name} × {t(METRIC_LABEL[r.metric])}
+                {r.medication.name} × {label(r.metric)}
                 {r.metric === 'bs' && opts.bsContext !== 'all' && <span className="faint"> ({t(`bs.${opts.bsContext}` as TKey)})</span>}
               </h2>
               <h3 style={{ margin: '10px 0 4px' }}>{t('an.descriptive')}</h3>
