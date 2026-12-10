@@ -742,6 +742,7 @@ const hi: Partial<Dict> = {
   'an.pair': 'जोड़ी',
   'an.daysBoth': 'दोनों वाले दिन',
   'an.lim5': 'दो मापों का साथ-साथ बदलना यह नहीं दिखाता कि एक दूसरे का कारण है।',
+  'app.brandSub': 'स्वास्थ्य ट्रैकिंग और विश्लेषण',
 };
 
 export default hi;

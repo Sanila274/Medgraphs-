@@ -128,13 +128,17 @@ function Clock() {
 }
 
 function Brand() {
+  const { t } = useI18n();
   return (
-    <div className="brand">
+    <a className="brand" href="#/dashboard" aria-label="MedAnalytics">
       <Logo />
-      <div className="brand-name">
-        Med<span>Analytics</span>
+      <div>
+        <div className="brand-name">
+          Med<span>Analytics</span>
+        </div>
+        <div className="brand-sub">{t('app.brandSub')}</div>
       </div>
-    </div>
+    </a>
   );
 }
 
@@ -238,10 +242,18 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
       </aside>
       <div className="main">
         <header className="topbar">
-          <div className="mobile-brand">
+          <a className="mobile-brand" href="#/dashboard" aria-label="MedAnalytics">
             <Logo />
+            <div className="mb-text">
+              <div className="brand-name">
+                Med<span>Analytics</span>
+              </div>
+              <Clock />
+            </div>
+          </a>
+          <div className="hide-mobile">
+            <Clock />
           </div>
-          <Clock />
           <span className="spacer" />
           <div className="hide-mobile">
             <LanguageSelect compact />

@@ -742,6 +742,7 @@ const zh: Partial<Dict> = {
   'an.pair': '组合',
   'an.daysBoth': '两者都有的天数',
   'an.lim5': '两项测量一起变化并不表示其中一项导致另一项。',
+  'app.brandSub': '健康记录与分析',
 };
 
 export default zh;

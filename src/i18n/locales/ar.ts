@@ -742,6 +742,7 @@ const ar: Partial<Dict> = {
   'an.pair': 'الزوج',
   'an.daysBoth': 'أيام فيها الاثنان',
   'an.lim5': 'تغيّر قياسين معًا لا يعني أن أحدهما سبب الآخر.',
+  'app.brandSub': 'تتبّع الصحة وتحليلها',
 };
 
 export default ar;
