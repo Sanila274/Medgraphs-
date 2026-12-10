@@ -95,6 +95,9 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
           <p>
             {fmtDate(now, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} · {t('dash.subtitle')}
           </p>
+          <a href="#/about" className="about-link">
+            {t('dash.howTo')} <span className="fwd">→</span>
+          </a>
         </div>
         <div className="row" style={{ gap: 8 }}>
           <span className="pill">{t('dash.years', { n: user.profile.age })}</span>
@@ -302,7 +305,7 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
         <div className="card-head">
           <h2>{t('dash.todayMeds')}</h2>
           <button className="btn sm ghost" onClick={() => go('medications')}>
-            {t('nav.medications')} →
+            {t('nav.medications')} <span className="fwd">→</span>
           </button>
         </div>
         <ScheduleList day={now} compact />

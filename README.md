@@ -4,6 +4,7 @@ A web app for tracking your vitals and medications with live graphs.
 
 ## What it does
 
+- **About & how to use.** A separate page (menu, the ⓘ button in the top bar, or the link on the dashboard) explains why the app exists, what it can do, and gives a 12-step tutorial with links straight to each page. The same link works on phone, tablet and computer; the layout adapts, so there is no desktop/mobile switch.
 - **Profile first.** On first launch you enter a username, age and ethnicity (plus optional sex and height). These pick the right reference ranges. Several profiles can live on one device.
 - **Vitals with graphs over time.** Blood pressure, heart rate, pulse rate, blood sugar, weight and BMI. Each section has a time-range picker (7 days to all time), stats, a history table and a graph that updates the moment you save a reading.
   - **Blood pressure** shows systolic and diastolic together, and each one on its own graph, with the AHA/ACC category bands shaded.

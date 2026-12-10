@@ -13,6 +13,7 @@ import { SettingsPage } from './components/Settings';
 import { Credit, Logo, ToastHost, useNow } from './components/UI';
 import {
   IconBook,
+  IconInfo,
   IconDashboard,
   IconDrop,
   IconGauge,
@@ -30,6 +31,7 @@ import {
   IconTestTube,
 } from './components/Icons';
 import { LabTestsPage } from './components/LabTests';
+import { AboutPage } from './components/About';
 import { LabsPage, MoodPage, Spo2Page, TemperaturePage } from './components/MorePages';
 import { LockGate } from './components/Lock';
 import { ReminderRunner } from './components/Reminders';
@@ -53,7 +55,8 @@ type Page =
   | 'analysis'
   | 'past'
   | 'reference'
-  | 'settings';
+  | 'settings'
+  | 'about';
 
 const NAV: { id: Page; key: TKey; icon: ReactNode; mobile?: boolean }[] = [
   { id: 'dashboard', key: 'nav.dashboard', icon: <IconDashboard />, mobile: true },
@@ -72,6 +75,7 @@ const NAV: { id: Page; key: TKey; icon: ReactNode; mobile?: boolean }[] = [
   { id: 'past', key: 'nav.past', icon: <IconHistory />, mobile: true },
   { id: 'reference', key: 'nav.reference', icon: <IconBook />, mobile: true },
   { id: 'settings', key: 'nav.settings', icon: <IconSettings />, mobile: true },
+  { id: 'about', key: 'nav.about', icon: <IconInfo />, mobile: true },
 ];
 
 function useResolvedTheme(): ResolvedTheme {
@@ -183,6 +187,9 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
     case 'labTests':
       content = <LabTestsPage />;
       break;
+    case 'about':
+      content = <AboutPage />;
+      break;
     case 'mood':
       content = <MoodPage />;
       break;
@@ -239,6 +246,9 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
           <div className="hide-mobile">
             <LanguageSelect compact />
           </div>
+          <a className="btn icon" href="#/about" aria-label={t('nav.about')} title={t('nav.about')}>
+            <IconInfo />
+          </a>
           <ThemeToggle resolved={resolved} />
           <PersonSwitcher
             onAdd={() => {
