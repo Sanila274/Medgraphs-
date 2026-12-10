@@ -1726,3 +1726,11 @@ input[type='range'] {
 
 .fwd { display: inline-block; }
 [dir="rtl"] .fwd { transform: scaleX(-1); }
+
+/* Analysis: measurement picker */
+.metric-picker { display: flex; flex-direction: column; gap: 10px; }
+.metric-group { border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; }
+.metric-group > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.metric-group[open] > summary { margin-bottom: 8px; }
+.chip.dim { opacity: 0.6; }
+.chip-count { font-size: 0.75em; font-weight: 600; color: var(--text-2); background: var(--surface-2, rgba(127,127,127,.15)); border-radius: 999px; padding: 0 6px; margin-inline-start: 6px; }

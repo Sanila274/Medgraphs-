@@ -3,17 +3,16 @@ import { useApp, useUser } from '../store/AppContext';
 import type { GlucoseContext, Medication } from '../store/types';
 import { sortedRegimens, dailyDose } from '../store/medication';
 import { useI18n, type TKey } from '../i18n';
-import { METRICS, buildReport, isLabMetric, labMetricTest, labMetricUnit, type BaseMetric, metricSeries, metricUnit, type DrugMetricReport, type MetricKey, type MetricOptions, type Period } from '../analysis/report';
-import { mean } from '../analysis/stats';
+import { METRICS, buildReport, isLabMetric, isSymMetric, labMetricTest, labMetricUnit, labPlottable, metricSeries, metricSummaries, metricUnit, pairCorrelations, qualScore, type BaseMetric, type DrugMetricReport, type MetricKey, type MetricOptions, type PairCorrelation, type Period } from '../analysis/report';
+import { mean, type Summary } from '../analysis/stats';
 import { downloadFile, fromLocalInput, localDateKey, toLocalInput } from '../utils';
 import { TimeSeriesChart, type ChartRow, type Marker } from './Charts';
 import { useChartPalette, type ChartPalette } from './theme';
 import { PageHead } from './VitalPages';
-import { GLUCOSE_CONTEXTS } from './ReadingModal';
+import { GLUCOSE_CONTEXTS, SYMPTOMS, symptomLabel } from './ReadingModal';
 import { unitLabel } from './Medications';
 import { EmptyState, Segmented } from './UI';
-import { LAB_BY_ID, labDp, labName } from '../reference/labs';
-import type { LabReading } from '../store/types';
+import { LAB_CATEGORIES, LAB_TESTS, QUAL_OPTIONS, labDp, labName, norm, searchLabs, type LabTest } from '../reference/labs';
 import { IconAlert, IconDownload, IconPulse } from './Icons';
 
 export const METRIC_LABEL: Record<BaseMetric, TKey> = {
@@ -31,10 +30,12 @@ export const METRIC_LABEL: Record<BaseMetric, TKey> = {
   hdl: 'lab.hdl',
   tg: 'lab.tg',
   a1c: 'vital.hba1c',
-  mood: 'vital.mood',
+  mood: 'an.m.mood',
+  severity: 'an.m.severity',
+  symptomCount: 'an.m.symptomCount',
 };
 
-const metricColor = (k: MetricKey, p: ChartPalette) => (isLabMetric(k) ? p.lab : baseColor(k as BaseMetric, p));
+const metricColor = (k: MetricKey, p: ChartPalette) => (isLabMetric(k) ? p.lab : isSymMetric(k) ? p.mood : baseColor(k as BaseMetric, p));
 const baseColor = (k: BaseMetric, p: ChartPalette) => ({
     sys: p.sys,
     dia: p.dia,
@@ -51,21 +52,42 @@ const baseColor = (k: BaseMetric, p: ChartPalette) => ({
     tg: p.lipid,
     a1c: p.a1c,
     mood: p.mood,
+    severity: p.mood,
+    symptomCount: p.mood,
   })[k];
 
 /** Label of any metric, lab tests included. */
 function useMetricLabel() {
   const { t, lang } = useI18n();
   return (k: MetricKey) => {
+    if (isSymMetric(k)) return symptomLabel(k.slice(4), t);
     const test = labMetricTest(k);
     return test ? labName(test, lang.code) : t(METRIC_LABEL[k as BaseMetric]);
   };
 }
 
+/** "0 = Negative · 1 = Positive" for measurements plotted as a score. */
+function useScaleHint() {
+  const { t } = useI18n();
+  return (k: MetricKey): string | null => {
+    if (isSymMetric(k)) return `0 = ${t('common.no')} · 1 = ${t('common.yes')}`;
+    if (k === 'mood') return [1, 2, 3, 4, 5].map((i) => `${i} = ${t(`mood.${i}` as TKey)}`).join(' · ');
+    const test = labMetricTest(k);
+    if (!test?.qual) return null;
+    return QUAL_OPTIONS[test.qual]
+      .map((o) => [qualScore(test, o), o] as const)
+      .filter(([v]) => v != null)
+      .sort((a, b) => a[0]! - b[0]!)
+      .map(([v, o]) => `${v} = ${t(`labs.q.${o}` as TKey)}`)
+      .join(' · ');
+  };
+}
+
 const metricDp = (k: MetricKey, mgdl: boolean, opts: MetricOptions) => {
+  if (isSymMetric(k)) return 0;
   const test = labMetricTest(k);
-  if (test) return test.titer ? 0 : labDp(test, labMetricUnit(k, opts));
-  return ['sys', 'dia', 'hr', 'pulse', 'spo2', 'mood'].includes(k) ? 0 : ['tg', 'chol', 'ldl', 'hdl'].includes(k) && mgdl ? 0 : ['tg', 'chol', 'ldl', 'hdl'].includes(k) ? 2 : 1;
+  if (test) return test.qual ? 1 : test.titer ? 0 : labDp(test, labMetricUnit(k, opts));
+  return ['sys', 'dia', 'hr', 'pulse', 'spo2', 'mood', 'severity', 'symptomCount'].includes(k) ? 0 : ['tg', 'chol', 'ldl', 'hdl'].includes(k) && mgdl ? 0 : ['tg', 'chol', 'ldl', 'hdl'].includes(k) ? 2 : 1;
 };
 
 type Window = '30d' | '90d' | '1y' | 'all' | 'custom';
@@ -83,11 +105,11 @@ function Disclaimer() {
   );
 }
 
-function Chip({ on, color, children, onClick }: { on: boolean; color?: string; children: React.ReactNode; onClick: () => void }) {
+function Chip({ on, color, children, onClick, dim }: { on: boolean; color?: string; children: React.ReactNode; onClick: () => void; dim?: boolean }) {
   return (
     <button
       type="button"
-      className={`chip ${on ? 'on' : ''}`}
+      className={`chip ${on ? 'on' : ''} ${dim && !on ? 'dim' : ''}`}
       onClick={onClick}
       aria-pressed={on}
       style={on && color ? { borderColor: color, background: `color-mix(in srgb, ${color} 14%, transparent)` } : undefined}
@@ -95,6 +117,97 @@ function Chip({ on, color, children, onClick }: { on: boolean; color?: string; c
       {color && <span className="med-dot" style={{ background: color }} />}
       {children}
     </button>
+  );
+}
+
+interface PickerGroup {
+  id: string;
+  title: string;
+  keys: MetricKey[];
+}
+
+const labKey = (x: LabTest) => `lab:${x.id}` as MetricKey;
+const labsIn = (cat: string) => LAB_TESTS.filter((x) => x.cat === cat && labPlottable(x)).map(labKey);
+
+/** Every measurement that can be plotted, in groups, with search. */
+function MetricPicker({ selected, onToggle, onClear, counts }: { selected: MetricKey[]; onToggle: (k: MetricKey) => void; onClear: () => void; counts: Map<MetricKey, number> }) {
+  const { t, lang } = useI18n();
+  const user = useUser();
+  const p = useChartPalette();
+  const label = useMetricLabel();
+  const [q, setQ] = useState('');
+
+  const groups: PickerGroup[] = useMemo(() => {
+    const custom = [...new Set(user.readings.flatMap((r) => (r.kind === 'mood' ? r.symptoms : [])))].filter((s) => !(SYMPTOMS as readonly string[]).includes(s));
+    return [
+      { id: 'vitals', title: t('an.group.vitals'), keys: ['sys', 'dia', 'hr', 'pulse', 'spo2', 'temp', 'weight', 'bmi'] },
+      { id: 'diabetes', title: t('labs.cat.diabetes'), keys: ['bs', 'a1c', ...labsIn('diabetes')] },
+      { id: 'lipids', title: t('labs.cat.lipids'), keys: ['chol', 'ldl', 'hdl', 'tg', ...labsIn('lipids')] },
+      { id: 'mood', title: t('vital.mood'), keys: ['mood', 'severity', 'symptomCount', ...[...SYMPTOMS, ...custom].map((s) => `sym:${s}` as MetricKey)] },
+      ...LAB_CATEGORIES.filter((c) => c !== 'diabetes' && c !== 'lipids').map((c) => ({ id: c, title: t(`labs.cat.${c}` as TKey), keys: labsIn(c) })),
+    ];
+  }, [t, user.readings]);
+
+  const matches = useMemo(() => {
+    const s = norm(q);
+    if (!s) return null;
+    const labHits = searchLabs(q, lang.code).filter(labPlottable).map(labKey);
+    const other = groups.flatMap((g) => g.keys).filter((k) => !isLabMetric(k) && norm(label(k)).includes(s));
+    return [...other, ...labHits];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, lang.code, groups]);
+
+  const chip = (k: MetricKey) => {
+    const n = counts.get(k) ?? 0;
+    return (
+      <Chip key={k} on={selected.includes(k)} color={metricColor(k, p)} onClick={() => onToggle(k)} dim={!n}>
+        {label(k)}
+        {n > 0 && <span className="chip-count">{n}</span>}
+      </Chip>
+    );
+  };
+
+  return (
+    <div className="metric-picker">
+      <input className="input" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('an.search')} aria-label={t('an.search')} />
+      {selected.length > 0 && (
+        <div className="row" style={{ gap: 8 }}>
+          <span className="faint">{t('an.selected')}:</span>
+          {selected.map(chip)}
+          <button type="button" className="btn sm ghost" onClick={onClear}>
+            {t('an.clear')}
+          </button>
+        </div>
+      )}
+      {matches ? (
+        matches.length ? (
+          <div className="row" style={{ gap: 8 }}>
+            {matches.slice(0, 40).map(chip)}
+          </div>
+        ) : (
+          <p className="faint">{t('an.noMatches')}</p>
+        )
+      ) : (
+        <>
+          <p className="faint" style={{ margin: 0 }}>
+            {t('an.pickerHint')}
+          </p>
+          {groups.map((g) => {
+            const withData = g.keys.filter((k) => counts.get(k)).length;
+            return (
+              <details key={g.id} className="metric-group" open={g.id === 'vitals' || g.keys.some((k) => selected.includes(k))}>
+                <summary>
+                  {g.title} <span className="faint">· {t('an.withData', { n: withData, total: g.keys.length })}</span>
+                </summary>
+                <div className="row" style={{ gap: 8 }}>
+                  {[...g.keys].sort((a, b) => Number(!counts.get(a)) - Number(!counts.get(b))).map(chip)}
+                </div>
+              </details>
+            );
+          })}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -115,10 +228,19 @@ export function AnalysisPage() {
 
   const opts: MetricOptions = { bsContext, weightUnit: settings.weightUnit, glucoseUnit: settings.glucoseUnit, tempUnit: settings.tempUnit, labUnits: settings.labUnits };
   const label = useMetricLabel();
-  const labKeys = useMemo(
-    () => [...new Set(user.readings.filter((r) => r.kind === 'lab' && r.value != null && LAB_BY_ID[r.test] && !LAB_BY_ID[r.test].qual).map((r) => `lab:${(r as LabReading).test}` as MetricKey))],
-    [user.readings],
-  );
+  const scaleHint = useScaleHint();
+  // How many readings each measurement has (all time), to show which ones have data.
+  const counts = useMemo(() => {
+    const m = new Map<MetricKey, number>();
+    const keys: MetricKey[] = [...METRICS, ...LAB_TESTS.filter(labPlottable).map(labKey)];
+    const syms = new Set(user.readings.flatMap((r) => (r.kind === 'mood' ? r.symptoms : [])));
+    syms.forEach((s) => keys.push(`sym:${s}`));
+    for (const k of keys) m.set(k, metricSeries(user, k, opts).length);
+    // A symptom counts as "with data" only when it was actually recorded.
+    for (const s of syms) m.set(`sym:${s}`, user.readings.filter((r) => r.kind === 'mood' && r.symptoms.includes(s)).length);
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, bsContext, settings.weightUnit, settings.glucoseUnit, settings.tempUnit]);
   const now = Date.now();
   const allTimes = user.readings.map((r) => +new Date(r.takenAt)).concat(user.medications.flatMap((m) => m.regimens.map((r) => +new Date(r.effectiveFrom))));
   const from =
@@ -168,6 +290,7 @@ export function AnalysisPage() {
       const s = series[k];
       if (!s.length) continue;
       const base = mean(s.slice(0, Math.min(3, s.length)).map((x) => x.v));
+      if (!base) continue;
       for (const pt of s) {
         const row: ChartRow = byT.get(pt.t) ?? { t: pt.t };
         row[k] = ((pt.v - base) / base) * 100;
@@ -182,8 +305,20 @@ export function AnalysisPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [showReport, user, medIds, metrics, bsContext, from, to, washout, settings.weightUnit, settings.glucoseUnit],
   );
+  const summaries = useMemo(
+    () => (showReport ? metricSummaries(user, metrics, { ...opts, from, to, washoutDays: washout }) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [showReport, user, metrics, bsContext, from, to, settings.weightUnit, settings.glucoseUnit],
+  );
+  const pairs = useMemo(
+    () => (showReport ? pairCorrelations(user, metrics, { ...opts, from, to, washoutDays: washout }) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [showReport, user, metrics, bsContext, from, to, settings.weightUnit, settings.glucoseUnit],
+  );
 
   const hasData = metrics.some((k) => series[k]?.length);
+  // % change needs a non-zero starting value (e.g. "negative" = 0 cannot be shown as % change).
+  const zeroBase = metrics.filter((k) => series[k]?.length && !mean(series[k].slice(0, 3).map((x) => x.v)));
 
   return (
     <>
@@ -197,13 +332,7 @@ export function AnalysisPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="field">
             <span className="field-label">{t('an.measurements')}</span>
-            <div className="row" style={{ gap: 8 }}>
-              {[...METRICS.filter((k) => metrics.includes(k) || ['sys', 'dia', 'hr', 'pulse', 'bs', 'weight', 'bmi'].includes(k) || metricSeries(user, k, opts).length > 0), ...labKeys].map((k) => (
-                <Chip key={k} on={metrics.includes(k)} color={metricColor(k, p)} onClick={() => setMetrics((l) => toggle(l, k))}>
-                  {label(k)}
-                </Chip>
-              ))}
-            </div>
+            <MetricPicker selected={metrics} onToggle={(k) => setMetrics((l) => toggle(l, k))} onClear={() => setMetrics([])} counts={counts} />
             {metrics.includes('bs') && (
               <div className="row" style={{ gap: 8, marginTop: 4 }}>
                 <span className="faint">{t('vital.bloodSugar')}:</span>
@@ -285,13 +414,18 @@ export function AnalysisPage() {
                 <p className="faint" style={{ margin: '0 0 8px' }}>
                   {t('an.combinedHint')}
                 </p>
+                {zeroBase.length > 0 && (
+                  <p className="faint" style={{ margin: '0 0 8px' }}>
+                    {t('an.zeroBase', { list: zeroBase.map(label).join(', ') })}
+                  </p>
+                )}
                 <TimeSeriesChart
                   data={combinedData}
                   xDomain={xd}
                   syncId="analysis"
                   markers={markers}
                   refLines={[{ y: 0, color: p.axis }]}
-                  series={metrics.map((k) => ({ key: k, name: label(k), color: metricColor(k, p), unit: '%', dp: 1 }))}
+                  series={metrics.filter((k) => !zeroBase.includes(k)).map((k) => ({ key: k, name: label(k), color: metricColor(k, p), unit: '%', dp: 1 }))}
                 />
               </div>
             ) : (
@@ -300,6 +434,11 @@ export function AnalysisPage() {
                   <h3 style={{ marginBottom: 6 }}>
                     {label(k)} <span className="faint">({metricUnit(k, opts)})</span>
                   </h3>
+                  {scaleHint(k) && (
+                    <p className="faint" style={{ margin: '0 0 6px', fontSize: '0.85rem' }}>
+                      {scaleHint(k)}
+                    </p>
+                  )}
                   {series[k].length ? (
                     <TimeSeriesChart
                       size="sm"
@@ -351,7 +490,7 @@ export function AnalysisPage() {
               <span>{t('an.days')}</span>
             </div>
           </div>
-          <button className="btn primary" disabled={!metrics.length || !medIds.length} onClick={() => setShowReport(true)}>
+          <button className="btn primary" disabled={!metrics.length} onClick={() => setShowReport(true)}>
             {t('an.generate')}
           </button>
         </div>
@@ -360,8 +499,8 @@ export function AnalysisPage() {
         </p>
       </div>
 
-      {showReport && report.length > 0 && (
-        <StatisticalReport report={report} from={from} to={to} washout={washout} opts={opts} onClose={() => setShowReport(false)} />
+      {showReport && metrics.length > 0 && (
+        <StatisticalReport report={report} summaries={summaries} pairs={pairs} from={from} to={to} washout={washout} opts={opts} onClose={() => setShowReport(false)} />
       )}
     </>
   );
@@ -377,6 +516,8 @@ const pEq = (p: number) => (p < 0.001 ? 'p < 0.001' : `p = ${fmtP(p)}`);
 
 function StatisticalReport({
   report,
+  summaries,
+  pairs,
   from,
   to,
   washout,
@@ -384,6 +525,8 @@ function StatisticalReport({
   onClose,
 }: {
   report: DrugMetricReport[];
+  summaries: { metric: MetricKey; summary: Summary | null }[];
+  pairs: PairCorrelation[];
   from: number;
   to: number;
   washout: number;
@@ -481,6 +624,81 @@ th{background:#f1f5f9}.notice{border:2px solid #d97706;background:#fffbeb;paddin
             </tr>
           </tbody>
         </table>
+
+        <section style={{ marginTop: 22 }}>
+          <h2>{t('an.summaryTitle')}</h2>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>{t('an.measurement')}</th>
+                  <th>n</th>
+                  <th>{t('common.average')} ± SD</th>
+                  <th>{t('an.median')}</th>
+                  <th>
+                    {t('common.min')}–{t('common.max')}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {summaries.map(({ metric, summary }) => {
+                  const dp = metricDp(metric, opts.glucoseUnit === 'mgdl', opts) + 1;
+                  const u = metricUnit(metric, opts);
+                  return (
+                    <tr key={metric}>
+                      <td>
+                        <b>{label(metric)}</b> <span className="faint">({u})</span>
+                      </td>
+                      <td className="num">{summary?.n ?? 0}</td>
+                      <td className="num nowrap">{summary ? `${fmtNum(summary.mean, dp)}${isNaN(summary.sd) ? '' : ` ± ${fmtNum(summary.sd, dp)}`}` : '–'}</td>
+                      <td className="num">{summary ? fmtNum(summary.median, dp) : '–'}</td>
+                      <td className="num nowrap">{summary ? `${fmtNum(summary.min, dp)}–${fmtNum(summary.max, dp)}` : '–'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        {pairs.length > 0 && (
+          <section style={{ marginTop: 22 }}>
+            <h2>{t('an.pairsTitle')}</h2>
+            <p className="faint" style={{ margin: '0 0 6px' }}>
+              {t('an.pairsHint')}
+            </p>
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>{t('an.pair')}</th>
+                    <th>{t('an.daysBoth')}</th>
+                    <th>Pearson r</th>
+                    <th>p</th>
+                    <th>{t('an.result')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pairs.map((pc) => (
+                    <tr key={pc.a + pc.b}>
+                      <td>
+                        {label(pc.a)} × {label(pc.b)}
+                      </td>
+                      <td className="num">{pc.days}</td>
+                      <td className="num">{pc.corr ? num(pc.corr.r, 2) : '–'}</td>
+                      <td className="num">{pc.corr ? fmtP(pc.corr.p) : '–'}</td>
+                      <td>
+                        <span className="badge" style={{ color: pc.corr && pc.corr.p < 0.05 ? 'var(--primary)' : 'var(--text-2)' }}>
+                          {verdict(pc.corr?.p)}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
 
         {report.map((r) => {
           const unit = metricUnit(r.metric, opts);
@@ -595,6 +813,7 @@ th{background:#f1f5f9}.notice{border:2px solid #d97706;background:#fffbeb;paddin
           <li>{t('an.lim2')}</li>
           <li>{t('an.lim3')}</li>
           <li>{t('an.lim4')}</li>
+          {pairs.length > 0 && <li>{t('an.lim5')}</li>}
         </ul>
         <div className="notice warn" role="note" style={{ marginTop: 12 }}>
           <IconAlert size={18} />
