@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store/AppContext';
 import type { Ethnicity, Profile, Sex } from '../store/types';
 import { useI18n, LANGUAGES, type TKey } from '../i18n';
 import { cmToFtIn, ftInToCm, round } from '../utils';
-import { IconMoon, IconSun, IconUser } from './Icons';
-import { LogoSlot } from './UI';
+import { IconMoon, IconPlus, IconSun, IconUser } from './Icons';
+import { Credit, Logo } from './UI';
 
 export const ETHNICITIES: Ethnicity[] = [
   'eastAsian',
@@ -207,12 +207,12 @@ export function ThemeToggle({ resolved }: { resolved: 'light' | 'dark' }) {
   );
 }
 
-export function Onboarding({ resolved }: { resolved: 'light' | 'dark' }) {
+export function Onboarding({ resolved, onCancel }: { resolved: 'light' | 'dark'; onCancel?: () => void }) {
   const { t } = useI18n();
   const { state, createProfile, switchUser } = useApp();
   const [draft, setDraft] = useState<ProfileDraft>(draftFrom());
   const [error, setError] = useState(false);
-  const existing = Object.values(state.users);
+  const existing = onCancel ? [] : Object.values(state.users);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -230,8 +230,8 @@ export function Onboarding({ resolved }: { resolved: 'light' | 'dark' }) {
           <LanguageSelect compact />
           <ThemeToggle resolved={resolved} />
         </div>
-        <LogoSlot large />
-        <h1>{t('onboarding.welcome')}</h1>
+        <Logo large />
+        <h1>{t(onCancel ? 'people.addTitle' : 'onboarding.welcome')}</h1>
         <p className="muted" style={{ margin: '6px 0 22px' }}>
           {t('onboarding.intro')}
         </p>
@@ -259,12 +259,105 @@ export function Onboarding({ resolved }: { resolved: 'light' | 'dark' }) {
           </p>
         )}
         <button className="btn primary" type="submit" style={{ width: '100%', marginTop: 22, padding: 12 }}>
-          {t('onboarding.start')}
+          {t(onCancel ? 'people.add' : 'onboarding.start')}
         </button>
+        {onCancel && (
+          <button className="btn ghost" type="button" style={{ width: '100%', marginTop: 8 }} onClick={onCancel}>
+            {t('common.cancel')}
+          </button>
+        )}
         <p className="faint" style={{ textAlign: 'center', margin: '14px 0 0' }}>
           {t('onboarding.privacy')}
         </p>
       </form>
+      <Credit />
+    </div>
+  );
+}
+
+const AVATAR_COLORS = ['#0d9488', '#6366f1', '#db2777', '#ea580c', '#0891b2', '#7c3aed', '#16a34a', '#ca8a04'];
+export function avatarColor(id: string) {
+  let h = 0;
+  for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return AVATAR_COLORS[h % AVATAR_COLORS.length];
+}
+
+export function Avatar({ name, id }: { name: string; id: string }) {
+  return (
+    <span className="avatar" style={{ background: avatarColor(id) }} aria-hidden="true">
+      {name.trim().charAt(0).toUpperCase() || '?'}
+    </span>
+  );
+}
+
+/** Switch between people (e.g. family members) on this device, or add a new one. */
+export function PersonSwitcher({ onAdd, onManage }: { onAdd: () => void; onManage: () => void }) {
+  const { t } = useI18n();
+  const { state, user, switchUser } = useApp();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+  if (!user) return null;
+  const people = Object.values(state.users);
+  return (
+    <div className="person-switch" ref={ref}>
+      <button className="person-btn" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} title={t('people.switch')}>
+        <Avatar name={user.profile.username} id={user.profile.id} />
+        <span className="hide-mobile">{user.profile.username}</span>
+        <span aria-hidden="true">▾</span>
+      </button>
+      {open && (
+        <div className="menu" role="menu">
+          <div className="menu-label">{t('people.title')}</div>
+          {people.map((u) => (
+            <button
+              key={u.profile.id}
+              role="menuitemradio"
+              aria-checked={u.profile.id === user.profile.id}
+              className={`menu-item ${u.profile.id === user.profile.id ? 'active' : ''}`}
+              onClick={() => {
+                switchUser(u.profile.id);
+                setOpen(false);
+              }}
+            >
+              <Avatar name={u.profile.username} id={u.profile.id} />
+              <span style={{ flex: 1 }}>
+                <b>{u.profile.username}</b>
+                <br />
+                <span className="faint">
+                  {t('dash.years', { n: u.profile.age })} · {u.readings.length} {t('common.readings').toLowerCase()}
+                </span>
+              </span>
+            </button>
+          ))}
+          <div className="nav-sep" style={{ margin: '6px 4px' }} />
+          <button
+            className="menu-item"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onAdd();
+            }}
+          >
+            <IconPlus size={16} /> {t('people.add')}
+          </button>
+          <button
+            className="menu-item"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onManage();
+            }}
+          >
+            <IconUser size={16} /> {t('people.manage')}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

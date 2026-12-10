@@ -52,7 +52,7 @@ interface Props {
   markers?: Marker[];
   xDomain?: [number, number];
   yDomain?: [number, number];
-  size?: '' | 'sm' | 'xs';
+  size?: '' | 'sm' | 'xs' | 'xs-plus';
   syncId?: string;
   showLegend?: boolean;
   /** i18n key of an extra row shown in the tooltip, read from row[tooltipExtraKey]. */

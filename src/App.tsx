@@ -2,13 +2,15 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AppProvider, useApp } from './store/AppContext';
 import { I18nProvider, useI18n, type TKey } from './i18n';
 import { ThemeContext, type ResolvedTheme } from './components/theme';
-import { Onboarding, LanguageSelect, ThemeToggle } from './components/Profile';
+import { Onboarding, LanguageSelect, ThemeToggle, PersonSwitcher } from './components/Profile';
+import { AnalysisPage } from './components/Analysis';
+import { PastRecordsPage } from './components/PastRecords';
 import { Dashboard } from './components/Dashboard';
 import { BloodPressurePage, BloodSugarPage, BmiPage, HeartRatePage, WeightPage } from './components/VitalPages';
 import { MedicationsPage } from './components/Medications';
 import { ReferencePage } from './components/Reference';
 import { SettingsPage } from './components/Settings';
-import { LogoSlot, ToastHost, useNow } from './components/UI';
+import { Credit, Logo, ToastHost, useNow } from './components/UI';
 import {
   IconBody,
   IconBook,
@@ -19,10 +21,23 @@ import {
   IconPulse,
   IconScale,
   IconSettings,
+  IconChart,
+  IconHistory,
 } from './components/Icons';
 import { deviceTimeZone } from './utils';
 
-type Page = 'dashboard' | 'bloodPressure' | 'heartRate' | 'bloodSugar' | 'weight' | 'bmi' | 'medications' | 'reference' | 'settings';
+type Page =
+  | 'dashboard'
+  | 'bloodPressure'
+  | 'heartRate'
+  | 'bloodSugar'
+  | 'weight'
+  | 'bmi'
+  | 'medications'
+  | 'analysis'
+  | 'past'
+  | 'reference'
+  | 'settings';
 
 const NAV: { id: Page; key: TKey; icon: ReactNode; mobile?: boolean }[] = [
   { id: 'dashboard', key: 'nav.dashboard', icon: <IconDashboard />, mobile: true },
@@ -32,6 +47,8 @@ const NAV: { id: Page; key: TKey; icon: ReactNode; mobile?: boolean }[] = [
   { id: 'weight', key: 'nav.weight', icon: <IconScale />, mobile: true },
   { id: 'bmi', key: 'nav.bmi', icon: <IconBody />, mobile: true },
   { id: 'medications', key: 'nav.medications', icon: <IconPill />, mobile: true },
+  { id: 'analysis', key: 'nav.analysis', icon: <IconChart />, mobile: true },
+  { id: 'past', key: 'nav.past', icon: <IconHistory />, mobile: true },
   { id: 'reference', key: 'nav.reference', icon: <IconBook />, mobile: true },
   { id: 'settings', key: 'nav.settings', icon: <IconSettings />, mobile: true },
 ];
@@ -88,7 +105,7 @@ function Clock() {
 function Brand() {
   return (
     <div className="brand">
-      <LogoSlot />
+      <Logo />
       <div className="brand-name">
         Med<span>Analytics</span>
       </div>
@@ -98,10 +115,29 @@ function Brand() {
 
 function Shell({ resolved }: { resolved: ResolvedTheme }) {
   const { t } = useI18n();
-  const { user } = useApp();
+  const { user, state } = useApp();
   const [page, go] = usePage();
+  const [adding, setAdding] = useState(false);
+  const peopleCount = Object.keys(state.users).length;
+  const [countWhenAdding, setCountWhenAdding] = useState(peopleCount);
+
+  // Leave "add person" once the new profile exists.
+  useEffect(() => {
+    if (adding && peopleCount > countWhenAdding) {
+      setAdding(false);
+      go('dashboard');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adding, peopleCount, countWhenAdding]);
 
   if (!user) return <Onboarding resolved={resolved} />;
+  if (adding)
+    return (
+      <>
+        <Onboarding resolved={resolved} onCancel={() => setAdding(false)} />
+        <ToastHost />
+      </>
+    );
 
   let content: ReactNode;
   switch (page) {
@@ -123,6 +159,12 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
     case 'medications':
       content = <MedicationsPage />;
       break;
+    case 'analysis':
+      content = <AnalysisPage key={user.profile.id} />;
+      break;
+    case 'past':
+      content = <PastRecordsPage />;
+      break;
     case 'reference':
       content = <ReferencePage />;
       break;
@@ -139,7 +181,7 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
         <Brand />
         {NAV.map((n, i) => (
           <div key={n.id}>
-            {i === 6 || i === 7 ? <div className="nav-sep" /> : null}
+            {i === 6 || i === 9 ? <div className="nav-sep" /> : null}
             <button className={`nav-item ${page === n.id ? 'active' : ''}`} onClick={() => go(n.id)} aria-current={page === n.id ? 'page' : undefined}>
               {n.icon}
               {t(n.key)}
@@ -151,7 +193,7 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
       <div className="main">
         <header className="topbar">
           <div className="mobile-brand">
-            <LogoSlot />
+            <Logo />
           </div>
           <Clock />
           <span className="spacer" />
@@ -159,13 +201,18 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
             <LanguageSelect compact />
           </div>
           <ThemeToggle resolved={resolved} />
-          <button className="btn sm ghost" onClick={() => go('settings')} title={t('nav.settings')}>
-            {user.profile.username}
-          </button>
+          <PersonSwitcher
+            onAdd={() => {
+              setCountWhenAdding(peopleCount);
+              setAdding(true);
+            }}
+            onManage={() => go('settings')}
+          />
         </header>
-        <main className="content" key={page}>
+        <main className="content" key={page + user.profile.id}>
           {content}
         </main>
+        <Credit />
       </div>
       <nav className="bottom-nav">
         {NAV.filter((n) => n.mobile).map((n) => (

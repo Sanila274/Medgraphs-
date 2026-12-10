@@ -184,7 +184,15 @@ export function Ring({ pct }: { pct: number | null }) {
   );
 }
 
-export function LogoSlot({ large }: { large?: boolean }) {
-  // Placeholder for the MedAnalytics logo (ECG + pill over a graph). Drop the image in later.
-  return <div className={`logo-slot${large ? ' lg' : ''}`} aria-hidden="true" />;
+/** MedAnalytics logo: an ECG trace over a distribution curve and chart axes, with a pill (public/logo.svg). */
+export function Logo({ large }: { large?: boolean }) {
+  return <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="MedAnalytics" className={`logo-img${large ? ' lg' : ''}`} />;
+}
+
+export function Credit() {
+  return (
+    <footer className="credit">
+      MedAnalytics · by <b>Sanila.N.K.</b>
+    </footer>
+  );
 }
