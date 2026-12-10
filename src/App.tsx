@@ -27,7 +27,9 @@ import {
   IconThermometer,
   IconFlask,
   IconSmile,
+  IconTestTube,
 } from './components/Icons';
+import { LabTestsPage } from './components/LabTests';
 import { LabsPage, MoodPage, Spo2Page, TemperaturePage } from './components/MorePages';
 import { LockGate } from './components/Lock';
 import { ReminderRunner } from './components/Reminders';
@@ -43,6 +45,7 @@ type Page =
   | 'temperature'
   | 'bloodSugar'
   | 'labs'
+  | 'labTests'
   | 'mood'
   | 'weight'
   | 'bmi'
@@ -62,6 +65,7 @@ const NAV: { id: Page; key: TKey; icon: ReactNode; mobile?: boolean }[] = [
   { id: 'bloodSugar', key: 'nav.bloodSugar', icon: <IconDrop />, mobile: true },
   { id: 'weight', key: 'nav.weightBmi', icon: <IconScale />, mobile: true },
   { id: 'labs', key: 'nav.labs', icon: <IconFlask />, mobile: true },
+  { id: 'labTests', key: 'nav.labTests', icon: <IconTestTube />, mobile: true },
   { id: 'mood', key: 'nav.mood', icon: <IconSmile />, mobile: true },
   { id: 'medications', key: 'nav.medications', icon: <IconPill />, mobile: true },
   { id: 'analysis', key: 'nav.analysis', icon: <IconChart />, mobile: true },
@@ -89,7 +93,7 @@ function useResolvedTheme(): ResolvedTheme {
 
 function usePage(): [Page, (p: string) => void] {
   const read = () => {
-    const h = window.location.hash.replace('#/', '').replace('#', '') as Page;
+    const h = window.location.hash.replace('#/', '').replace('#', '').split('?')[0] as Page;
     return NAV.some((n) => n.id === h) ? h : 'dashboard';
   };
   const [page, setPage] = useState<Page>(read);
@@ -176,6 +180,9 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
     case 'labs':
       content = <LabsPage />;
       break;
+    case 'labTests':
+      content = <LabTestsPage />;
+      break;
     case 'mood':
       content = <MoodPage />;
       break;
@@ -213,7 +220,7 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
         <Brand />
         {NAV.map((n, i) => (
           <div key={n.id}>
-            {i === 10 || i === 13 ? <div className="nav-sep" /> : null}
+            {i === 11 || i === 14 ? <div className="nav-sep" /> : null}
             <button className={`nav-item ${page === n.id ? 'active' : ''}`} onClick={() => go(n.id)} aria-current={page === n.id ? 'page' : undefined}>
               {n.icon}
               {t(n.key)}

@@ -1,3 +1,4 @@
+import { LAB_BY_ID, QUAL_OPTIONS } from '../reference/labs';
 import { useMemo, useRef, useState } from 'react';
 import { useApp, useUser } from '../store/AppContext';
 import type { DoseLog, GlucoseContext, NewReading, PulseRhythm, PulseSite, TempSite, VitalKind } from '../store/types';
@@ -8,7 +9,7 @@ import { PageHead } from './VitalPages';
 import { ReadingModal, GLUCOSE_CONTEXTS, PULSE_SITES, TEMP_SITES } from './ReadingModal';
 import { MedicationModal } from './Medications';
 import { toast } from './UI';
-import { IconDownload, IconDrop, IconFlask, IconGauge, IconHeartPulse, IconInfo, IconSmile, IconThermometer, IconWind, IconPill, IconPulse, IconScale, IconUpload } from './Icons';
+import { IconDownload, IconDrop, IconFlask, IconGauge, IconHeartPulse, IconInfo, IconSmile, IconTestTube, IconThermometer, IconWind, IconPill, IconPulse, IconScale, IconUpload } from './Icons';
 
 type Tab = 'readings' | 'meds' | 'doses' | 'csv';
 
@@ -23,6 +24,7 @@ temperature,2025-01-15T07:20,,36.8,,,oral,value1=°C; context=oral|ear|forehead|
 cholesterol,2025-01-10T08:00,,190,115,52,140,value1=total value2=LDL value3=HDL context=triglycerides (all mg/dL)
 hba1c,2025-01-10T08:00,,5.6,,,,value1=%
 mood,2025-01-15T21:00,,4,3,,headache;fatigue,value1=mood 1-5; value2=severity 0-10; context=symptoms separated by ;
+lab,2025-01-10T08:00,,2.1,0.4,4,tsh,value1=result in the test's default unit (or a word such as negative); value2/value3=range on the report; context=test id (see Lab tests)
 `;
 
 /** Parse a CSV line with quoted fields. */
@@ -57,6 +59,23 @@ export function parseReadingsCsv(text: string): { readings: NewReading[]; skippe
     const [kind, iso, , a, b, c, ctx, note] = parseLine(line);
     const d = new Date(iso);
     const n1 = Number(a);
+    if (kind === 'lab' && !isNaN(+d) && LAB_BY_ID[ctx]) {
+      const test = LAB_BY_ID[ctx];
+      const num = (x: string) => (x !== '' && Number.isFinite(Number(x)) ? Number(x) : undefined);
+      if (test.qual ? QUAL_OPTIONS[test.qual].includes(a) : num(a) != null) {
+        readings.push({
+          kind: 'lab',
+          test: test.id,
+          value: test.qual ? undefined : num(a),
+          qual: test.qual ? a : undefined,
+          refLo: num(b),
+          refHi: num(c),
+          takenAt: d.toISOString(),
+          note: note || undefined,
+        });
+        continue;
+      }
+    }
     if (isNaN(+d) || !(n1 > 0)) {
       skipped++;
       continue;
@@ -240,6 +259,7 @@ export function PastRecordsPage() {
     { k: 'cholesterol', icon: <IconFlask size={16} />, label: 'vital.cholesterol' },
     { k: 'hba1c', icon: <IconFlask size={16} />, label: 'vital.hba1c' },
     { k: 'mood', icon: <IconSmile size={16} />, label: 'vital.mood' },
+    { k: 'lab', icon: <IconTestTube size={16} />, label: 'nav.labTests' },
   ];
 
   return (

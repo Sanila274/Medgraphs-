@@ -1,3 +1,4 @@
+import { LabEntryModal } from './LabTests';
 import { useRef, useState } from 'react';
 import { useApp, useUser } from '../store/AppContext';
 import { bmiScheme, classifyBMI } from '../reference/ranges';
@@ -54,9 +55,15 @@ const TITLE: Record<VitalKind, TKey> = {
   cholesterol: 'vital.cholesterol',
   hba1c: 'vital.hba1c',
   mood: 'vital.mood',
+  lab: 'nav.labTests',
 };
 
-export function ReadingModal({ kind, existing, past, onClose }: { kind: VitalKind; existing?: Reading; past?: boolean; onClose: () => void }) {
+export function ReadingModal(props: { kind: VitalKind; existing?: Reading; past?: boolean; onClose: () => void }) {
+  if (props.kind === 'lab') return <LabEntryModal existing={props.existing?.kind === 'lab' ? props.existing : undefined} past={props.past} onClose={props.onClose} />;
+  return <VitalReadingModal {...props} />;
+}
+
+function VitalReadingModal({ kind, existing, past, onClose }: { kind: VitalKind; existing?: Reading; past?: boolean; onClose: () => void }) {
   const { t } = useI18n();
   const { settings, addReading, updateReading, updateProfile } = useApp();
   const { profile } = useUser();
@@ -84,6 +91,7 @@ export function ReadingModal({ kind, existing, past, onClose }: { kind: VitalKin
         return String(round(tempTo(existing.celsius, settings.tempUnit), 1));
       case 'cholesterol':
       case 'mood':
+      case 'lab':
         return '';
     }
   });
@@ -159,6 +167,8 @@ export function ReadingModal({ kind, existing, past, onClose }: { kind: VitalKin
       case 'mood':
         r = { ...base, kind, mood, symptoms, severity: severity !== '' ? Number(severity) : undefined };
         break;
+      default:
+        return;
     }
     if (kind === 'weight' && !profile.heightCm && Number(heightCm) > 0) updateProfile({ heightCm: round(Number(heightCm), 1) });
     if (existing) updateReading({ ...(r as Reading), id: existing.id });

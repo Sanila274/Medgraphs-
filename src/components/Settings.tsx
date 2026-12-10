@@ -42,6 +42,8 @@ export function SettingsPage() {
       if (r.kind === 'mood') rows.push([r.kind, r.takenAt, local, String(r.mood), String(r.severity ?? ''), '', r.symptoms.join(';'), r.note ?? '']);
       if (r.kind === 'pulse') rows.push([r.kind, r.takenAt, local, String(r.bpm), r.rhythm ?? '', '', r.site ?? '', r.note ?? '']);
       if (r.kind === 'bloodPressure') rows.push([r.kind, r.takenAt, local, String(r.systolic), String(r.diastolic), String(r.pulse ?? ''), '', r.note ?? '']);
+      if (r.kind === 'lab')
+        rows.push([r.kind, r.takenAt, local, r.qual ?? String(r.value ?? ''), String(r.refLo ?? ''), String(r.refHi ?? ''), r.test, r.note ?? '']);
       if (r.kind === 'bloodSugar') rows.push([r.kind, r.takenAt, local, String(round(r.mgdl, 1)), '', '', r.context, r.note ?? '']);
     }
     const csv = rows.map((r) => r.map((c) => `"${c.replaceAll('"', '""')}"`).join(',')).join('\n');

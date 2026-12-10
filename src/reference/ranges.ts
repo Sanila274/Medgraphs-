@@ -91,6 +91,26 @@ export const SOURCES: Record<string, Source> = {
     title: 'NHLBI / NCEP Adult Treatment Panel III: classification of LDL, total and HDL cholesterol and triglycerides (mg/dL)',
     url: 'https://webarchive.library.unt.edu/eot2008/20080917120359/http://www.nhlbi.nih.gov/guidelines/cholesterol/atglance.htm',
   },
+  abim_lab: {
+    id: 'abim_lab',
+    title: 'ABIM Laboratory Test Reference Ranges (adults, conventional units)',
+    url: 'https://www.abim.org/Media/bfijryql/laboratory-reference-ranges.pdf',
+  },
+  kdigo: {
+    id: 'kdigo',
+    title: 'KDIGO 2024 Clinical Practice Guideline for Chronic Kidney Disease: GFR categories G1–G5',
+    url: 'https://kdigo.org/wp-content/uploads/2024/03/KDIGO-2024-CKD-Guideline.pdf',
+  },
+  medline_ua: {
+    id: 'medline_ua',
+    title: 'MedlinePlus (US National Library of Medicine): Urinalysis',
+    url: 'https://medlineplus.gov/lab-tests/urinalysis/',
+  },
+  medline_sero: {
+    id: 'medline_sero',
+    title: 'MedlinePlus (US National Library of Medicine): How to Understand Your Lab Results (negative / positive)',
+    url: 'https://medlineplus.gov/lab-tests/how-to-understand-your-lab-results/',
+  },
   who_dm: {
     id: 'who_dm',
     title: 'WHO: Definition and diagnosis of diabetes mellitus and intermediate hyperglycaemia',
