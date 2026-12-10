@@ -17,6 +17,9 @@ const defaultState = (): AppState => ({
     weightUnit: 'kg',
     heightUnit: 'cm',
     glucoseUnit: 'mgdl',
+    tempUnit: 'c',
+    reminders: { doses: false, readings: [] },
+    lock: { autoLockMin: 1 },
   },
   activeUserId: null,
   users: {},
@@ -49,7 +52,8 @@ interface Ctx {
   addDoseLogs: (ls: Omit<DoseLog, 'id' | 'recordedAt'>[]) => void;
   updateReading: (r: Reading) => void;
   deleteReading: (id: string) => void;
-  addMedication: (m: Omit<Medication, 'id' | 'createdAt'>) => void;
+  /** Adds a medication and returns its new id. */
+  addMedication: (m: Omit<Medication, 'id' | 'createdAt'>) => string;
   updateMedication: (id: string, patch: Partial<Medication>) => void;
   changeDose: (medId: string, r: Omit<Regimen, 'id'>) => void;
   updateRegimen: (medId: string, r: Regimen) => void;
@@ -135,8 +139,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }),
       updateReading: (r) => updateUser((u) => ({ ...u, readings: u.readings.map((x) => (x.id === r.id ? r : x)) })),
       deleteReading: (id) => updateUser((u) => ({ ...u, readings: u.readings.filter((x) => x.id !== id) })),
-      addMedication: (m) =>
-        updateUser((u) => ({ ...u, medications: [...u.medications, { ...m, id: uid(), createdAt: nowIso() }] })),
+      addMedication: (m) => {
+        const id = uid();
+        updateUser((u) => ({ ...u, medications: [...u.medications, { ...m, id, createdAt: nowIso() }] }));
+        return id;
+      },
       updateMedication: (id, patch) => mapMed(id, (m) => ({ ...m, ...patch })),
       changeDose: (medId, r) => mapMed(medId, (m) => ({ ...m, regimens: [...m.regimens, { ...r, id: uid() }] })),
       updateRegimen: (medId, r) =>

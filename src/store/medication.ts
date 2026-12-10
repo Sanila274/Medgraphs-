@@ -113,3 +113,13 @@ export function minutesLate(log: DoseLog): number | null {
   if (!log.scheduledFor || !log.takenAt) return null;
   return Math.round((+new Date(log.takenAt) - +new Date(log.scheduledFor)) / 60000);
 }
+
+/** Every scheduled slot of a medication from `from` up to and including `to` (exact times, not whole days). */
+export function slotsBetween(med: Medication, from: Date, to: Date, logs: DoseLog[]): Slot[] {
+  const out: Slot[] = [];
+  if (+to < +from) return out;
+  for (let d = startOfDay(from); +d <= +to; d = addDays(d, 1)) {
+    for (const s of slotsForDay(med, d, logs)) if (+s.time >= +from && +s.time <= +to) out.push(s);
+  }
+  return out;
+}

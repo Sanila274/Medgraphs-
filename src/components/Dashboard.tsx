@@ -9,7 +9,8 @@ import { useMetrics } from './metrics';
 import { useChartPalette } from './theme';
 import { ReadingModal } from './ReadingModal';
 import { ScheduleList } from './Medications';
-import { IconBody, IconDrop, IconGauge, IconHeartPulse, IconPill, IconPulse, IconScale } from './Icons';
+import { IconBody, IconDrop, IconFlask, IconGauge, IconHeartPulse, IconPill, IconPulse, IconScale, IconSmile, IconThermometer, IconWind } from './Icons';
+import { MOOD_FACES } from './ReadingModal';
 import { LevelBadge, Ring, useNow } from './UI';
 
 function VitalCard({
@@ -68,6 +69,11 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
   const bp = last(m.bp);
   const hr = last(m.hr);
   const pr = last(m.pulse);
+  const o2 = last(m.spo2);
+  const tp = last(m.temp);
+  const a1 = last(m.a1c);
+  const ld = [...m.chol].reverse().find((x) => x.ldl != null);
+  const md = last(m.mood);
   const w = last(m.weight);
   const b = last(m.bmi);
   const bs = last(m.bs);
@@ -108,6 +114,15 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
           </button>
           <button className="btn sm" onClick={() => setAdding('weight')}>
             <IconScale size={14} /> {t('vital.weight')}
+          </button>
+          <button className="btn sm" onClick={() => setAdding('spo2')}>
+            <IconWind size={14} /> {t('vital.spo2')}
+          </button>
+          <button className="btn sm" onClick={() => setAdding('temperature')}>
+            <IconThermometer size={14} /> {t('vital.temperature')}
+          </button>
+          <button className="btn sm" onClick={() => setAdding('mood')}>
+            <IconSmile size={14} /> {t('vital.mood')}
           </button>
         </div>
       </div>
@@ -178,6 +193,57 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
           spark={m.bmi.slice(-20).map((x) => ({ t: +new Date(x.takenAt), v: x.bmi }))}
           onClick={() => go('weight')}
         />
+        {o2 && (
+          <VitalCard
+            title={t('vital.spo2')}
+            icon={<IconWind size={16} />}
+            color={p.spo2}
+            value={String(o2.percent)}
+            unit="%"
+            c={m.classifySpo2(o2.percent)}
+            when={o2.takenAt}
+            spark={tail(m.spo2, (x) => x.percent)}
+            onClick={() => go('spo2')}
+          />
+        )}
+        {tp && (
+          <VitalCard
+            title={t('vital.temperature')}
+            icon={<IconThermometer size={16} />}
+            color={p.temp}
+            value={fmtNum(m.showT(tp.celsius), 1)}
+            unit={m.tLabel}
+            c={m.classifyTemp(tp.celsius)}
+            when={tp.takenAt}
+            spark={tail(m.temp, (x) => m.showT(x.celsius))}
+            onClick={() => go('temperature')}
+          />
+        )}
+        {(a1 || ld) && (
+          <VitalCard
+            title={a1 ? t('vital.hba1c') : t('lab.ldl')}
+            icon={<IconFlask size={16} />}
+            color={a1 ? p.a1c : p.lipid}
+            value={a1 ? fmtNum(a1.percent, 1) : fmtNum(m.showL(ld!.ldl!), m.lDp)}
+            unit={a1 ? '%' : m.gLabel}
+            c={a1 ? m.classifyA1c(a1.percent) : m.classifyLipid('ldl', ld!.ldl!)}
+            when={a1 ? a1.takenAt : ld!.takenAt}
+            spark={a1 ? tail(m.a1c, (x) => x.percent) : tail(m.chol.filter((x) => x.ldl != null), (x) => m.showL(x.ldl!))}
+            onClick={() => go('labs')}
+          />
+        )}
+        {md && (
+          <VitalCard
+            title={t('vital.mood')}
+            icon={<IconSmile size={16} />}
+            color={p.mood}
+            value={`${MOOD_FACES[md.mood - 1]} ${t(`mood.${md.mood}` as TKey)}`}
+            unit={md.symptoms.length ? t('mood.nSymptoms', { n: md.symptoms.length }) : ''}
+            when={md.takenAt}
+            spark={tail(m.mood, (x) => x.mood)}
+            onClick={() => go('mood')}
+          />
+        )}
         <div className="card vital-card" onClick={() => go('medications')} role="button" tabIndex={0}>
           <div className="top">
             <div className="title">

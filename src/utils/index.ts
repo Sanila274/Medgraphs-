@@ -86,3 +86,18 @@ const MMOL_THRESHOLDS: Record<number, number> = { 54: 3.0, 70: 3.9, 100: 5.6, 12
 /** Display a guideline glucose threshold in the chosen unit, using the conventional rounded mmol/L values. */
 export const refGlucose = (mgdl: number, unit: GlucoseUnit) =>
   unit === 'mgdl' ? mgdl : MMOL_THRESHOLDS[mgdl] ?? mgdl / MGDL_PER_MMOL;
+
+// Temperature
+export const cToF = (c: number) => (c * 9) / 5 + 32;
+export const fToC = (f: number) => ((f - 32) * 5) / 9;
+export const tempTo = (c: number, unit: 'c' | 'f') => (unit === 'c' ? c : cToF(c));
+export const toCelsius = (v: number, unit: 'c' | 'f') => (unit === 'c' ? v : fToC(v));
+
+// Lipids: mg/dL ↔ mmol/L (cholesterol ÷ 38.67, triglycerides ÷ 88.57)
+export const CHOL_PER_MMOL = 38.67;
+export const TG_PER_MMOL = 88.57;
+export const lipidTo = (mgdl: number, unit: 'mgdl' | 'mmol', tg = false) => (unit === 'mgdl' ? mgdl : mgdl / (tg ? TG_PER_MMOL : CHOL_PER_MMOL));
+export const toLipidMgdl = (v: number, unit: 'mgdl' | 'mmol', tg = false) => (unit === 'mgdl' ? v : v * (tg ? TG_PER_MMOL : CHOL_PER_MMOL));
+
+/** HbA1c NGSP % → IFCC mmol/mol. */
+export const a1cToIfcc = (pct: number) => (pct - 2.15) * 10.929;

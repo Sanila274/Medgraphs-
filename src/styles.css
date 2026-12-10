@@ -1274,3 +1274,176 @@ table.table {
 .bmi-preview b {
   font-size: 1.15rem;
 }
+
+/* Medication dose calendar */
+.dose-cal {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dose-cal-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dose-cal-day {
+  width: 110px;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+.dose-cal-slots {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dose-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.dose-chip .dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+.dose-chip.taken {
+  background: var(--success-soft);
+  border-color: transparent;
+  color: var(--success);
+  font-weight: 600;
+}
+.dose-chip.missed {
+  background: var(--danger-soft);
+  border-color: transparent;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* Symptom chips and mood picker */
+.modal .chip.on {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-2);
+}
+.mood-picker {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.mood-picker button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 2px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-elev);
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.mood-picker button .face {
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+.mood-picker button.active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--primary);
+}
+
+/* Symptom frequency bars */
+.sym-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sym-bar {
+  display: grid;
+  grid-template-columns: minmax(90px, 140px) 1fr 28px;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+.sym-bar .track {
+  height: 10px;
+  border-radius: 4px;
+  background: var(--bg-soft);
+  overflow: hidden;
+}
+.sym-bar .fill {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+.sym-bar .n {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+/* New version banner */
+.update-banner {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 16px;
+  border-radius: 14px;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  max-width: calc(100vw - 24px);
+}
+
+/* Privacy lock */
+.lock-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+}
+.lock-box {
+  width: min(360px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+.lock-box h1 {
+  margin: 4px 0 0;
+  font-size: 1.3rem;
+}
+.lock-box .btn {
+  width: 100%;
+  justify-content: center;
+}
+.pin-input {
+  text-align: center;
+  letter-spacing: 0.5em;
+  font-size: 1.6rem;
+}

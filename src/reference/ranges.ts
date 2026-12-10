@@ -71,6 +71,26 @@ export const SOURCES: Record<string, Source> = {
     title: 'American Diabetes Association: Standards of Care in Diabetes 2026',
     url: 'https://diabetesjournals.org/care/issue/49/Supplement_1',
   },
+  who_spo2: {
+    id: 'who_spo2',
+    title: 'WHO: Oxygen therapy for children (2016), SpO2 below 90% = hypoxaemia',
+    url: 'https://www.who.int/publications/i/item/9789241549554',
+  },
+  bts_o2: {
+    id: 'bts_o2',
+    title: 'British Thoracic Society: Guideline for oxygen use in healthcare and emergency settings (adult target 94–98%)',
+    url: 'https://www.brit-thoracic.org.uk/quality-improvement/guidelines/emergency-oxygen/',
+  },
+  nhs_fever: {
+    id: 'nhs_fever',
+    title: 'NHS: High temperature (fever) in adults, 38°C or above',
+    url: 'https://www.nhs.uk/symptoms/fever-in-adults/',
+  },
+  ncep_atp3: {
+    id: 'ncep_atp3',
+    title: 'NHLBI / NCEP Adult Treatment Panel III: classification of LDL, total and HDL cholesterol and triglycerides (mg/dL)',
+    url: 'https://webarchive.library.unt.edu/eot2008/20080917120359/http://www.nhlbi.nih.gov/guidelines/cholesterol/atglance.htm',
+  },
   who_dm: {
     id: 'who_dm',
     title: 'WHO: Definition and diagnosis of diabetes mellitus and intermediate hyperglycaemia',
@@ -256,4 +276,99 @@ export function glucoseBands(context: GlucoseContext): Band[] {
 export function classifyGlucose(mgdl: number, context: GlucoseContext): Classification {
   const band = glucoseBands(context).find((b) => mgdl >= b.from && mgdl < b.to);
   return band ? { level: band.level, labelKey: band.labelKey } : { level: 'veryHigh', labelKey: 'ref.bs.diabetes' };
+}
+
+// ---------------------------------------------------------------------------
+// Oxygen saturation (SpO2, %)
+// ---------------------------------------------------------------------------
+
+export const SPO2_BANDS: Band[] = [
+  { from: 0, to: 90, level: 'critical', labelKey: 'ref.spo2.veryLow' },
+  { from: 90, to: 95, level: 'low', labelKey: 'ref.spo2.low' },
+  { from: 95, to: 101, level: 'normal', labelKey: 'ref.spo2.normal' },
+];
+
+export function classifySpo2(pct: number): Classification {
+  const b = SPO2_BANDS.find((x) => pct >= x.from && pct < x.to) ?? SPO2_BANDS[2];
+  return { level: b.level, labelKey: b.labelKey };
+}
+
+// ---------------------------------------------------------------------------
+// Body temperature (°C)
+// ---------------------------------------------------------------------------
+
+export const TEMP_BANDS: Band[] = [
+  { from: 30, to: 35, level: 'critical', labelKey: 'ref.temp.hypo' },
+  { from: 35, to: 36, level: 'low', labelKey: 'ref.temp.low' },
+  { from: 36, to: 37.5, level: 'normal', labelKey: 'ref.temp.normal' },
+  { from: 37.5, to: 38, level: 'elevated', labelKey: 'ref.temp.raised' },
+  { from: 38, to: 39.5, level: 'high', labelKey: 'ref.temp.fever' },
+  { from: 39.5, to: 43, level: 'veryHigh', labelKey: 'ref.temp.highFever' },
+];
+
+export function classifyTemp(c: number): Classification {
+  const b = TEMP_BANDS.find((x) => c >= x.from && c < x.to) ?? (c < 35 ? TEMP_BANDS[0] : TEMP_BANDS[5]);
+  return { level: b.level, labelKey: b.labelKey };
+}
+
+// ---------------------------------------------------------------------------
+// Lipids (mg/dL), NCEP ATP III
+// ---------------------------------------------------------------------------
+
+export type LipidKey = 'total' | 'ldl' | 'hdl' | 'triglycerides';
+
+export function lipidBands(k: LipidKey, sex: string): Band[] {
+  switch (k) {
+    case 'total':
+      return [
+        { from: 0, to: 200, level: 'normal', labelKey: 'ref.lipid.desirable' },
+        { from: 200, to: 240, level: 'elevated', labelKey: 'ref.lipid.borderline' },
+        { from: 240, to: 500, level: 'high', labelKey: 'ref.lipid.high' },
+      ];
+    case 'ldl':
+      return [
+        { from: 0, to: 100, level: 'normal', labelKey: 'ref.lipid.optimal' },
+        { from: 100, to: 130, level: 'normal', labelKey: 'ref.lipid.nearOptimal' },
+        { from: 130, to: 160, level: 'elevated', labelKey: 'ref.lipid.borderline' },
+        { from: 160, to: 190, level: 'high', labelKey: 'ref.lipid.high' },
+        { from: 190, to: 400, level: 'veryHigh', labelKey: 'ref.lipid.veryHigh' },
+      ];
+    case 'hdl': {
+      // ATP III: < 40 is low; many labs use < 50 for women.
+      const low = sex === 'female' ? 50 : 40;
+      return [
+        { from: 0, to: low, level: 'high', labelKey: 'ref.lipid.lowHdl' },
+        { from: low, to: 60, level: 'normal', labelKey: 'ref.lipid.ok' },
+        { from: 60, to: 150, level: 'normal', labelKey: 'ref.lipid.protective' },
+      ];
+    }
+    case 'triglycerides':
+      return [
+        { from: 0, to: 150, level: 'normal', labelKey: 'ref.lipid.normal' },
+        { from: 150, to: 200, level: 'elevated', labelKey: 'ref.lipid.borderline' },
+        { from: 200, to: 500, level: 'high', labelKey: 'ref.lipid.high' },
+        { from: 500, to: 2000, level: 'veryHigh', labelKey: 'ref.lipid.veryHigh' },
+      ];
+  }
+}
+
+export function classifyLipid(k: LipidKey, mgdl: number, sex: string): Classification {
+  const bands = lipidBands(k, sex);
+  const b = bands.find((x) => mgdl >= x.from && mgdl < x.to) ?? bands.at(-1)!;
+  return { level: b.level, labelKey: b.labelKey };
+}
+
+// ---------------------------------------------------------------------------
+// HbA1c (%), ADA
+// ---------------------------------------------------------------------------
+
+export const HBA1C_BANDS: Band[] = [
+  { from: 3, to: 5.7, level: 'normal', labelKey: 'ref.a1c.normal' },
+  { from: 5.7, to: 6.5, level: 'elevated', labelKey: 'ref.a1c.prediabetes' },
+  { from: 6.5, to: 15, level: 'high', labelKey: 'ref.a1c.diabetes' },
+];
+
+export function classifyHba1c(pct: number): Classification {
+  const b = HBA1C_BANDS.find((x) => pct >= x.from && pct < x.to) ?? (pct < 5.7 ? HBA1C_BANDS[0] : HBA1C_BANDS[2]);
+  return { level: b.level, labelKey: b.labelKey };
 }

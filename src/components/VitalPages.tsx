@@ -132,7 +132,7 @@ function ReadingsTable({ headers, rows, onEditKind }: { headers: string[]; rows:
   );
 }
 
-function BandList({
+export function BandList({
   bands,
   unit,
   dp = 0,
@@ -414,7 +414,7 @@ interface Group {
   color: string;
 }
 
-function SingleVitalPage({
+export function SingleVitalPage({
   title,
   kind,
   icon,
@@ -431,7 +431,9 @@ function SingleVitalPage({
   extraCell,
   groups,
   after,
+  defaultRange = '30d',
 }: {
+  defaultRange?: RangeKey;
   after?: ReactNode;
   groups?: Group[];
   title: string;
@@ -451,7 +453,7 @@ function SingleVitalPage({
 }) {
   const { t, fmtNum, fmtRelative } = useI18n();
   const now = useNow(30000);
-  const [range, setRange] = useState<RangeKey>('30d');
+  const [range, setRange] = useState<RangeKey>(defaultRange);
   const list = inRange(points, range, now);
   const data: ChartRow[] = list.map((p) => ({ t: +new Date(p.takenAt), [groups && p.group ? p.group : 'v']: p.v, x: p.extraLabelKey }));
   const latest = points.at(-1);

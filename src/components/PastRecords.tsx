@@ -1,14 +1,14 @@
 import { useMemo, useRef, useState } from 'react';
 import { useApp, useUser } from '../store/AppContext';
-import type { DoseLog, GlucoseContext, NewReading, PulseRhythm, PulseSite, VitalKind } from '../store/types';
+import type { DoseLog, GlucoseContext, NewReading, PulseRhythm, PulseSite, TempSite, VitalKind } from '../store/types';
 import { slotsForDay } from '../store/medication';
 import { useI18n, type TKey } from '../i18n';
 import { addDays, downloadFile, startOfDay } from '../utils';
 import { PageHead } from './VitalPages';
-import { ReadingModal, GLUCOSE_CONTEXTS, PULSE_SITES } from './ReadingModal';
+import { ReadingModal, GLUCOSE_CONTEXTS, PULSE_SITES, TEMP_SITES } from './ReadingModal';
 import { MedicationModal } from './Medications';
 import { toast } from './UI';
-import { IconDownload, IconDrop, IconGauge, IconHeartPulse, IconInfo, IconPill, IconPulse, IconScale, IconUpload } from './Icons';
+import { IconDownload, IconDrop, IconFlask, IconGauge, IconHeartPulse, IconInfo, IconSmile, IconThermometer, IconWind, IconPill, IconPulse, IconScale, IconUpload } from './Icons';
 
 type Tab = 'readings' | 'meds' | 'doses' | 'csv';
 
@@ -18,6 +18,11 @@ heartRate,2025-01-15T08:30,,72,,,,value1=bpm
 pulse,2025-01-15T20:00,,70,regular,,wrist,value1=bpm; value2=regular|irregular; context=wrist|neck|oximeter|bpMonitor|watch|other
 bloodSugar,2025-01-15T07:00,,96,,,fasting,value1=mg/dL; context=fasting|beforeMeal|afterMeal|random|bedtime
 weight,2025-01-15T07:10,,74.5,,,,value1=kg
+spo2,2025-01-15T07:15,,97,,,,value1=%
+temperature,2025-01-15T07:20,,36.8,,,oral,value1=°C; context=oral|ear|forehead|armpit|other
+cholesterol,2025-01-10T08:00,,190,115,52,140,value1=total value2=LDL value3=HDL context=triglycerides (all mg/dL)
+hba1c,2025-01-10T08:00,,5.6,,,,value1=%
+mood,2025-01-15T21:00,,4,3,,headache;fatigue,value1=mood 1-5; value2=severity 0-10; context=symptoms separated by ;
 `;
 
 /** Parse a CSV line with quoted fields. */
@@ -70,6 +75,21 @@ export function parseReadingsCsv(text: string): { readings: NewReading[]; skippe
       });
     else if (kind === 'bloodPressure' && Number(b) > 0)
       readings.push({ ...base, kind, systolic: Math.round(n1), diastolic: Math.round(Number(b)), pulse: Number(c) > 0 ? Math.round(Number(c)) : undefined });
+    else if (kind === 'spo2' && n1 <= 100) readings.push({ ...base, kind, percent: Math.round(n1) });
+    else if (kind === 'temperature')
+      readings.push({ ...base, kind, celsius: n1, site: (TEMP_SITES as string[]).includes(ctx) ? (ctx as TempSite) : undefined });
+    else if (kind === 'hba1c') readings.push({ ...base, kind, percent: n1 });
+    else if (kind === 'cholesterol') {
+      const num = (x: string) => (Number(x) > 0 ? Number(x) : undefined);
+      readings.push({ ...base, kind, total: n1, ldl: num(b), hdl: num(c), triglycerides: num(ctx) });
+    } else if (kind === 'mood' && n1 >= 1 && n1 <= 5)
+      readings.push({
+        ...base,
+        kind,
+        mood: Math.round(n1),
+        severity: b !== '' && !isNaN(Number(b)) ? Number(b) : undefined,
+        symptoms: ctx ? ctx.split(';').map((x) => x.trim()).filter(Boolean) : [],
+      });
     else if (kind === 'bloodSugar')
       readings.push({ ...base, kind, mgdl: n1, context: (GLUCOSE_CONTEXTS as string[]).includes(ctx) ? (ctx as GlucoseContext) : 'random' });
     else skipped++;
@@ -215,6 +235,11 @@ export function PastRecordsPage() {
     { k: 'pulse', icon: <IconHeartPulse size={16} />, label: 'vital.pulseRate' },
     { k: 'bloodSugar', icon: <IconDrop size={16} />, label: 'vital.bloodSugar' },
     { k: 'weight', icon: <IconScale size={16} />, label: 'vital.weight' },
+    { k: 'spo2', icon: <IconWind size={16} />, label: 'vital.spo2' },
+    { k: 'temperature', icon: <IconThermometer size={16} />, label: 'vital.temperature' },
+    { k: 'cholesterol', icon: <IconFlask size={16} />, label: 'vital.cholesterol' },
+    { k: 'hba1c', icon: <IconFlask size={16} />, label: 'vital.hba1c' },
+    { k: 'mood', icon: <IconSmile size={16} />, label: 'vital.mood' },
   ];
 
   return (

@@ -39,9 +39,49 @@ export interface Settings {
   weightUnit: WeightUnit;
   heightUnit: HeightUnit;
   glucoseUnit: GlucoseUnit;
+  tempUnit: TempUnit;
+  reminders: ReminderSettings;
+  lock: LockSettings;
 }
 
-export type VitalKind = 'weight' | 'heartRate' | 'pulse' | 'bloodPressure' | 'bloodSugar';
+export type TempUnit = 'c' | 'f';
+
+export interface ReadingReminder {
+  id: string;
+  kind: VitalKind;
+  /** Daily clock time "HH:MM". */
+  time: string;
+}
+
+export interface ReminderSettings {
+  /** Notify when a scheduled dose is due. */
+  doses: boolean;
+  readings: ReadingReminder[];
+}
+
+export interface LockSettings {
+  /** SHA-256 of salt + PIN (hex). Undefined when the lock is off. */
+  pinHash?: string;
+  salt?: string;
+  /** WebAuthn credential id (base64url) for Face ID / fingerprint unlock. */
+  credentialId?: string;
+  /** Lock again after the app has been hidden this many minutes. */
+  autoLockMin: number;
+}
+
+export type VitalKind =
+  | 'weight'
+  | 'heartRate'
+  | 'pulse'
+  | 'bloodPressure'
+  | 'bloodSugar'
+  | 'spo2'
+  | 'temperature'
+  | 'cholesterol'
+  | 'hba1c'
+  | 'mood';
+
+export type TempSite = 'oral' | 'ear' | 'forehead' | 'armpit' | 'other';
 
 /** Where a pulse was taken. */
 export type PulseSite = 'wrist' | 'neck' | 'oximeter' | 'bpMonitor' | 'watch' | 'other';
@@ -74,6 +114,44 @@ export interface PulseReading extends BaseReading {
   rhythm?: PulseRhythm;
 }
 
+export interface Spo2Reading extends BaseReading {
+  kind: 'spo2';
+  /** Oxygen saturation, % */
+  percent: number;
+}
+
+export interface TemperatureReading extends BaseReading {
+  kind: 'temperature';
+  celsius: number;
+  site?: TempSite;
+}
+
+/** Lipid panel in mg/dL. Any field may be missing. */
+export interface CholesterolReading extends BaseReading {
+  kind: 'cholesterol';
+  total?: number;
+  ldl?: number;
+  hdl?: number;
+  triglycerides?: number;
+  fasting?: boolean;
+}
+
+export interface Hba1cReading extends BaseReading {
+  kind: 'hba1c';
+  /** NGSP %, e.g. 5.6 */
+  percent: number;
+}
+
+/** Symptom and mood journal entry. */
+export interface MoodReading extends BaseReading {
+  kind: 'mood';
+  /** 1 (very low) to 5 (very good) */
+  mood: number;
+  symptoms: string[];
+  /** Overall symptom severity 0–10 (optional). */
+  severity?: number;
+}
+
 export interface BloodPressureReading extends BaseReading {
   kind: 'bloodPressure';
   systolic: number;
@@ -87,7 +165,16 @@ export interface BloodSugarReading extends BaseReading {
   context: GlucoseContext;
 }
 
-export type Reading = WeightReading | HeartRateReading | PulseReading | BloodPressureReading | BloodSugarReading;
+export type Reading =
+  | WeightReading
+  | HeartRateReading
+  | PulseReading
+  | Spo2Reading
+  | TemperatureReading
+  | CholesterolReading
+  | Hba1cReading
+  | MoodReading
+  | BloodPressureReading | BloodSugarReading;
 
 export type Frequency = 'OD' | 'BID' | 'TDS' | 'QID' | 'Q12H' | 'Q8H' | 'QHS' | 'WEEKLY' | 'PRN';
 
