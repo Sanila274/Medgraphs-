@@ -689,6 +689,7 @@ const fr: Partial<Dict> = {
   'scan.pdfPassword': 'Ce PDF est protégé par un mot de passe. Ouvrez-le et enregistrez ou imprimez une copie sans mot de passe, ou faites une capture du tableau des résultats.',
   'scan.fromText': 'Lus depuis le texte même du compte rendu : noms et nombres devraient être exacts. Vérifiez quand même chaque ligne.',
   'scan.implausible': 'Cette valeur est très éloignée de l’habituel pour cette analyse. Vérifiez le nombre et l’unité sur le compte rendu.',
+  'scan.lowRes': 'Le texte de cette image est très petit : certains nombres peuvent manquer ou être faux. Une capture plus grande (zoomez d’abord sur le tableau des résultats) ou le PDF lui-même se lisent bien mieux.',
   'nav.about': 'À propos et mode d\'emploi',
   'dash.howTo': 'Nouveau ? Découvrez comment utiliser MedAnalytics',
   'about.title': 'À propos et mode d\'emploi',

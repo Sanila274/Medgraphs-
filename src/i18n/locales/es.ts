@@ -689,6 +689,7 @@ const es: Partial<Dict> = {
   'scan.pdfPassword': 'Este PDF tiene contraseña. Ábrelo y guarda o imprime una copia sin contraseña, o haz una captura de la tabla de resultados.',
   'scan.fromText': 'Se leyeron del propio texto del informe, así que nombres y números deberían ser exactos. Aun así, revisa cada fila.',
   'scan.implausible': 'Este valor está muy lejos de lo habitual para esta prueba. Comprueba el número y la unidad en el informe.',
+  'scan.lowRes': 'El texto de esta imagen es muy pequeño, así que pueden faltar números o estar mal. Una captura más grande (amplía antes la tabla de resultados) o el propio PDF se leen mucho mejor.',
   'nav.about': 'Acerca de y cómo usar',
   'dash.howTo': '¿Eres nuevo? Mira cómo usar MedAnalytics',
   'about.title': 'Acerca de y cómo usar',

@@ -239,7 +239,7 @@ const DEFS: Def[] = [
 
   // ---- Inflammation --------------------------------------------------------------
   ['crp', 'inflammation', 'mg/dL', MGDL_MGL, 2, r(undefined, 0.8), 'CRP (C-reactive protein)|C反应蛋白|PCR (proteína C reactiva)|PCR (proteina C reattiva)|CRP (protéine C réactive)|CRP (C-reaktives Protein)|PCR (proteína C reativa)|CRP|सी-रिएक्टिव प्रोटीन|البروتين التفاعلي C', 'CRP|C-reactive protein|C reactive protein|hs-CRP|hsCRP|Quantitative CRP|C反应蛋白|超敏C反应蛋白|C反応性蛋白|PCR|Proteína C reactiva|Proteina C reattiva|Protéine C réactive|C-reaktives Protein|सीआरपी|البروتين المتفاعل'],
-  ['pct', 'inflammation', 'ng/mL', NG_UG, 2, r(undefined, 0.1), 'Procalcitonin|降钙素原|Procalcitonina|Procalcitonina|Procalcitonine|Procalcitonin|Procalcitonina|プロカルシトニン|प्रोकैल्सीटोनिन|البروكالسيتونين', 'Procalcitonin|PCT|降钙素原|プロカルシトニン'],
+  ['pct', 'inflammation', 'ng/mL', NG_UG, 2, r(undefined, 0.1), 'Procalcitonin|降钙素原|Procalcitonina|Procalcitonina|Procalcitonine|Procalcitonin|Procalcitonina|プロカルシトニン|प्रोकैल्सीटोनिन|البروكالسيتونين', 'Procalcitonin|降钙素原|プロカルシトニン'],
 
   // ---- Heart and muscle -----------------------------------------------------------
   ['tropi', 'cardiac', 'ng/mL', [{ u: 'ng/L', f: 0.001 }, { u: 'pg/mL', f: 0.001 }], 3, r(undefined, 0.04), 'Troponin I|肌钙蛋白I|Troponina I|Troponina I|Troponine I|Troponin I|Troponina I|トロポニンI|ट्रोपोनिन आई|تروبونين I', 'Troponin I|TnI|cTnI|hs-TnI|hs Troponin I|肌钙蛋白I|トロポニンI'],

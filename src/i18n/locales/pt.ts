@@ -689,6 +689,7 @@ const pt: Partial<Dict> = {
   'scan.pdfPassword': 'Este PDF tem senha. Abra-o e salve ou imprima uma cópia sem senha, ou faça uma captura da tabela de resultados.',
   'scan.fromText': 'Lidos do próprio texto do laudo, então nomes e números devem estar exatos. Mesmo assim, confira cada linha.',
   'scan.implausible': 'Este valor está muito longe do habitual para este exame. Confira o número e a unidade no laudo.',
+  'scan.lowRes': 'O texto desta imagem é muito pequeno, então alguns números podem faltar ou estar errados. Uma captura maior (amplie a tabela de resultados antes) ou o próprio PDF são lidos muito melhor.',
   'nav.about': 'Sobre e como usar',
   'dash.howTo': 'É novo por aqui? Veja como usar o MedAnalytics',
   'about.title': 'Sobre e como usar',

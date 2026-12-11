@@ -35,6 +35,7 @@ export function ScanReportModal({ onClose }: { onClose: () => void }) {
   const [progress, setProgress] = useState(0);
   const [status, setStatus] = useState<ReadStage>('loading');
   const [exact, setExact] = useState(false);
+  const [lowRes, setLowRes] = useState(false);
   const [pasting, setPasting] = useState(false);
   const [pasted, setPasted] = useState('');
   const [text, setText] = useState('');
@@ -74,6 +75,7 @@ export function ScanReportModal({ onClose }: { onClose: () => void }) {
         setStatus(st);
         setProgress(p);
       });
+      setLowRes(res.lowRes);
       showResult(res.text, res.exact && !res.ocr);
     } catch (e) {
       console.error(e);
@@ -86,6 +88,7 @@ export function ScanReportModal({ onClose }: { onClose: () => void }) {
     if (!pasted.trim()) return;
     setError('');
     setPreview([]);
+    setLowRes(false);
     showResult(pasted, true);
   };
 
@@ -209,6 +212,12 @@ export function ScanReportModal({ onClose }: { onClose: () => void }) {
             <div className="notice" role="note">
               <IconAlert size={18} />
               <div>{t('scan.fromText')}</div>
+            </div>
+          )}
+          {lowRes && (
+            <div className="notice warn" role="note">
+              <IconAlert size={18} />
+              <div>{t('scan.lowRes')}</div>
             </div>
           )}
           <div className="notice warn" role="note">
