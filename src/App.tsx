@@ -28,11 +28,10 @@ import {
   IconThermometer,
   IconSmile,
   IconTestTube,
-  IconCamera,
+  IconUpload,
   IconChevron,
   IconMenu,
   IconMore,
-  IconText,
   IconX,
 } from './components/Icons';
 import { LabTestsPage } from './components/LabTests';
@@ -255,7 +254,7 @@ function BottomBar({ page, go, onScan }: { page: Page; go: (p: string) => void; 
         </button>
         <button onClick={onScan}>
           <span className="bn-icon">
-            <IconCamera />
+            <IconUpload />
             <span className="pill beta">{t('scan.beta')}</span>
           </span>
           <span className="bn-label">{t('nav.scan')}</span>
@@ -271,9 +270,6 @@ function BottomBar({ page, go, onScan }: { page: Page; go: (p: string) => void; 
             </button>
             <button role="menuitem" className={page === 'settings' ? 'active' : ''} onClick={() => open('settings')}>
               <IconSettings /> {t('nav.settings')}
-            </button>
-            <button role="menuitem" onClick={() => open('settings?focus=text')}>
-              <IconText /> {t('settings.textSize')}
             </button>
           </div>
         )}

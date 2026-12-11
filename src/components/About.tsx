@@ -4,7 +4,7 @@ import { Logo } from './UI';
 import {
   IconAlert,
   IconBook,
-  IconCamera,
+  IconUpload,
   IconChart,
   IconDashboard,
   IconDownload,
@@ -46,7 +46,7 @@ const STEPS: { k: string; icon: React.ReactNode; page?: string }[] = [
   { k: 'meds', icon: <IconPill size={18} />, page: 'medications' },
   { k: 'dose', icon: <IconChange size={18} />, page: 'medications' },
   { k: 'labs', icon: <IconTestTube size={18} />, page: 'labTests' },
-  { k: 'scan', icon: <IconCamera size={18} />, page: 'labTests?scan=1' },
+  { k: 'scan', icon: <IconUpload size={18} />, page: 'labTests?scan=1' },
   { k: 'past', icon: <IconHistory size={18} />, page: 'past' },
   { k: 'analysis', icon: <IconChart size={18} />, page: 'analysis' },
   { k: 'reference', icon: <IconBook size={18} />, page: 'reference' },
@@ -96,7 +96,7 @@ function LayoutMap() {
                 <IconChart size={14} /> {t('nav.analysis')}
               </a>
               <a className="btn sm" href="#/labTests?scan=1">
-                <IconCamera size={14} /> {t('nav.scan')}
+                <IconUpload size={14} /> {t('nav.scan')}
               </a>
               <a className="btn sm" href="#/settings">
                 <IconSettings size={14} /> {t('nav.settings')}
