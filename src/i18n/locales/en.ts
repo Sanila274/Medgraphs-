@@ -688,6 +688,7 @@ const en = {
   'scan.pdfPassword': 'This PDF is locked with a password. Open it, save or print a copy without the password, or take a screenshot of the results table.',
   'scan.fromText': 'These were read from the report’s own text, so names and numbers should be exact. Still check every row.',
   'scan.implausible': 'This value is very far from anything usual for this test. Check the number and the unit against the report.',
+  'scan.lowRes': 'The text in this picture is very small, so some numbers may be missing or wrong. A bigger screenshot (zoom in on the results table first) or the PDF itself reads much better.',
   'nav.about': 'About & how to use',
   'dash.howTo': 'New here? See how to use MedAnalytics',
   'about.title': 'About & how to use',

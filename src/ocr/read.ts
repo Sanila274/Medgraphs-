@@ -23,6 +23,8 @@ export interface ReadResult {
   exact: boolean;
   /** True when part of it was read from images. */
   ocr: boolean;
+  /** True when an image had very small text: a bigger screenshot would read better. */
+  lowRes: boolean;
 }
 
 type Status = (stage: ReadStage, progress: number) => void;
@@ -33,6 +35,8 @@ type Status = (stage: ReadStage, progress: number) => void;
 
 export interface PreparedPage {
   strips: HTMLCanvasElement[];
+  /** Height of a line of text in the original image, if it could be measured. */
+  line?: number | null;
 }
 
 /** Opens an image file; null if the browser cannot decode it. */
@@ -70,7 +74,7 @@ export function preparePage(src: CanvasImageSource & { width: number; height: nu
   const img = g.getImageData(0, 0, w, h);
   cleanUp(img.data, w, h);
   g.putImageData(img, 0, 0);
-  if (h <= STRIP_H + OVERLAP) return { strips: [full] };
+  if (h <= STRIP_H + OVERLAP) return { strips: [full], line: lh };
   const strips: HTMLCanvasElement[] = [];
   for (let y = 0; y < h; y += STRIP_H) {
     const sh = Math.min(h - y, STRIP_H + OVERLAP);
@@ -81,7 +85,7 @@ export function preparePage(src: CanvasImageSource & { width: number; height: nu
     strips.push(c);
     if (y + sh >= h) break;
   }
-  return { strips };
+  return { strips, line: lh };
 }
 
 /** Height of a line of text after scaling (letters and descenders): Tesseract reads best near this. */
@@ -263,7 +267,7 @@ async function readCanvas(worker: TWorker, c: HTMLCanvasElement, dy: number, kee
       const top = Math.max(0, w.bbox.y0 - pad);
       const rect = { left, top, width: Math.min(c.width - left, w.bbox.x1 - w.bbox.x0 + 2 * pad), height: Math.min(c.height - top, bh + 2 * pad) };
       try {
-        const r = await worker.recognize(c, { rectangle: rect });
+        const r = await worker.recognize(crop(c, rect));
         const t = r.data.text.trim().replace(/\s+/g, '');
         if (NUMBER.test(t) && r.data.confidence > w.confidence && (NUMBERISH.test(w.text) || r.data.confidence >= 75)) w.text = t;
       } catch {
@@ -310,7 +314,140 @@ async function readCanvas(worker: TWorker, c: HTMLCanvasElement, dy: number, kee
     }
     flush();
   }
+  // Positions in `out` are straightened; tilt * x gives back the place on the image.
+  await fillColumn(worker, c, dy, tilt, out, SINGLE_NUMBER, CELL_PARAMS);
+  await fillColumn(worker, c, dy, tilt, out, UNIT_CELL, UNIT_PARAMS);
+  await recheckRanges(worker, c, dy, tilt, out);
   return out;
+}
+
+/**
+ * Copies one cell onto a small white canvas with a margin. Reading a small
+ * canvas is much faster than pointing the reader at part of the whole page,
+ * which makes it prepare the whole page again for every cell.
+ */
+function crop(c: HTMLCanvasElement, r: { left: number; top: number; width: number; height: number }): HTMLCanvasElement {
+  const m = Math.round(r.height * 0.5);
+  const out = document.createElement('canvas');
+  out.width = r.width + 2 * m;
+  out.height = r.height + 2 * m;
+  const g = out.getContext('2d', { willReadFrequently: true });
+  if (g) {
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, out.width, out.height);
+    g.drawImage(c, r.left, r.top, r.width, r.height, m, m, r.width, r.height);
+    // Pure black on white: a lone enlarged cell with soft grey edges is
+    // otherwise often read as nothing at all.
+    const img = g.getImageData(0, 0, out.width, out.height);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) d[i] = d[i + 1] = d[i + 2] = d[i] < 170 ? 0 : 255;
+    g.putImageData(img, 0, 0);
+  }
+  return out;
+}
+
+const RANGE_CELL = /^(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)$/;
+
+/**
+ * A range whose top is not above its bottom ("81 - 11" for 81 - 101, a
+ * digit lost) is read again on its own; the new reading is kept if it makes sense.
+ */
+async function recheckRanges(worker: TWorker, c: HTMLCanvasElement, dy: number, tilt: number, out: Box[]): Promise<void> {
+  const bad = out.filter((b) => {
+    const m = b.text.trim().match(RANGE_CELL);
+    return m && !(Number(m[2]) > Number(m[1]));
+  });
+  if (!bad.length) return;
+  await worker.setParameters(CELL_PARAMS as never);
+  for (const b of bad.slice(0, MAX_FILLS)) {
+    const h = b.y1 - b.y0;
+    const pad = Math.round(h * 0.3);
+    const left = Math.max(0, Math.round(b.x0 - pad));
+    const top = Math.max(0, Math.round(b.y0 + tilt * ((b.x0 + b.x1) / 2) - dy - pad));
+    const rect = { left, top, width: Math.min(c.width - left, Math.round(b.x1 - b.x0 + 2 * pad)), height: Math.min(c.height - top, Math.round(h + 2 * pad)) };
+    if (rect.width < 4 || rect.height < 4) continue;
+    try {
+      const r = await worker.recognize(crop(c, rect));
+      const m = r.data.text.trim().replace(/\s+/g, '').match(RANGE_CELL);
+      if (m && Number(m[2]) > Number(m[1]) && r.data.confidence >= 50) b.text = `${m[1]} - ${m[2]}`;
+    } catch {
+      // Keep the first reading.
+    }
+  }
+}
+
+/** A lone number such as "15" or "0.00": a result cell. */
+const SINGLE_NUMBER = /^[<>]?\d+(?:[.,]\d+)?$/;
+/** A unit cell: "%", "g/dL", "/cumm", "fL", "pg". */
+const UNIT_CELL = /^(%|[a-zµμ]*\/[a-z0-9µμ.²³]+|fl|pg)$/i;
+const UNIT_PARAMS = { tessedit_pageseg_mode: '7', tessedit_char_whitelist: '' };
+const MAX_FILLS = 30;
+
+/**
+ * Finds a column (the results: where most single numbers start; or the
+ * units) and, for every row with a test name but nothing in that column,
+ * reads just that cell again. The page reader often skips a lone short cell
+ * ("5", "8", "%") next to a long name; read on its own it comes through.
+ */
+async function fillColumn(worker: TWorker, c: HTMLCanvasElement, dy: number, tilt: number, out: Box[], cell: RegExp, params: object): Promise<void> {
+  const cells = out.filter((b) => cell.test(b.text.trim())).sort((a, b) => a.x0 - b.x0);
+  if (cells.length < 3) return;
+  // Columns: cells starting at about the same x. A report can have sections
+  // with the column in different places, so each column covers only the rows
+  // from its first to its last cell (and a little beyond).
+  const tol = c.width * 0.04;
+  const groups: Box[][] = [];
+  for (const b of cells) {
+    const g = groups.find((x) => Math.abs(x[0].x0 - b.x0) <= tol);
+    if (g) g.push(b);
+    else groups.push([b]);
+  }
+  const hs = cells.map((b) => b.y1 - b.y0).sort((a, b) => a - b);
+  const lineH = hs[Math.floor(hs.length / 2)];
+  const cols = groups
+    .filter((g) => g.length >= 3)
+    .map((g) => ({
+      x0: Math.min(...g.map((b) => b.x0)),
+      x1: Math.max(...g.map((b) => b.x1)),
+      top: Math.min(...g.map((b) => b.y0)) - 3 * lineH,
+      bottom: Math.max(...g.map((b) => b.y1)) + 3 * lineH,
+      n: g.length,
+    }))
+    .sort((a, b) => b.n - a.n);
+  if (!cols.length) return;
+  const sameRow = (a: Box, b: Box) => Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 0.34 * Math.min(a.y1 - a.y0, b.y1 - b.y0);
+  type Col = (typeof cols)[number];
+  const inCol = (b: Box, col: Col) => out.filter((o) => o !== b && sameRow(o, b) && o.x1 > col.x0 && o.x0 < col.x1);
+  // Missing, or only a short scrap that is not what the column holds ("et" for 44).
+  const needs = (b: Box, col: Col) => inCol(b, col).every((o) => !cell.test(o.text.trim()) && o.text.trim().length <= 4 && !/^[HLhl*]$/.test(o.text.trim()));
+  const todo: { n: Box; col: Col }[] = [];
+  for (const b of out) {
+    // One cell per row: the left-most piece (the test name).
+    if (!/\p{L}{2}/u.test(b.text) || out.some((o) => o !== b && sameRow(o, b) && o.x1 <= b.x0)) continue;
+    const mid = (b.y0 + b.y1) / 2;
+    const col = cols.find((k) => b.x1 < k.x0 && mid >= k.top && mid <= k.bottom);
+    if (col && needs(b, col)) todo.push({ n: b, col });
+  }
+  if (!todo.length) return;
+  await worker.setParameters(params as never);
+  const pad = Math.round(lineH * 0.4);
+  for (const { n, col } of todo.slice(0, MAX_FILLS)) {
+    const mid = (n.y0 + n.y1) / 2 + tilt * ((col.x0 + col.x1) / 2) - dy;
+    const top = Math.max(0, Math.round(mid - lineH / 2 - pad));
+    const left = Math.max(0, Math.round(col.x0 - pad));
+    const rect = { left, top, width: Math.min(c.width - left, Math.round(col.x1 - col.x0 + 2 * pad + lineH)), height: Math.min(c.height - top, Math.round(lineH + 2 * pad)) };
+    if (rect.width < 4 || rect.height < 4) continue;
+    try {
+      const r = await worker.recognize(crop(c, rect));
+      const t = r.data.text.trim().replace(/\s+/g, '');
+      if (cell.test(t) && r.data.confidence >= 50) {
+        for (const o of inCol(n, col)) out.splice(out.indexOf(o), 1);
+        out.push({ text: t, x0: col.x0, x1: col.x1, y0: n.y0, y1: n.y1 });
+      }
+    } catch {
+      // Leave the cell empty.
+    }
+  }
 }
 
 /** Reads all strips of one page and rebuilds its rows. */
@@ -423,6 +560,7 @@ export async function readFiles(files: File[], langs: string[], onStatus: Status
   const images: (() => Promise<PreparedPage | null>)[] = [];
   const slots: number[] = [];
   let exact = false;
+  let lowRes = false;
   for (const f of files) {
     if (isText(f)) {
       parts.push(await f.text());
@@ -459,6 +597,8 @@ export async function readFiles(files: File[], langs: string[], onStatus: Status
         if (!p) throw new Error('unreadable image');
         prepared.push(p);
       }
+      // Lines under 8 px tall (the 1× desktop screenshots that read well measure 9) lose details no clean-up can bring back.
+      lowRes = prepared.some((p) => p.line != null && p.line < 8);
       const total = prepared.reduce((n, p) => n + p.strips.length, 0);
       let done = 0;
       onStatus('reading', 0);
@@ -467,7 +607,7 @@ export async function readFiles(files: File[], langs: string[], onStatus: Status
       await worker.terminate();
     }
   }
-  return { text: parts.join('\n'), exact, ocr: images.length > 0 };
+  return { text: parts.join('\n'), exact, ocr: images.length > 0, lowRes };
 }
 
 async function startOcr(langs: string[]): Promise<TWorker> {

@@ -689,6 +689,7 @@ const zh: Partial<Dict> = {
   'scan.pdfPassword': '此 PDF 有密码保护。请打开后另存或打印一份无密码的副本，或截取结果表格。',
   'scan.fromText': '这些内容读取自报告本身的文字，名称和数字应当准确。仍请核对每一行。',
   'scan.implausible': '该数值远超此项目的常见范围。请对照报告核对数字和单位。',
+  'scan.lowRes': '这张图片中的文字很小，部分数字可能缺失或有误。请先放大结果表格再截图，或直接使用 PDF，效果会好得多。',
   'nav.about': '关于与使用说明',
   'dash.howTo': '第一次使用？看看如何使用 MedAnalytics',
   'about.title': '关于与使用说明',

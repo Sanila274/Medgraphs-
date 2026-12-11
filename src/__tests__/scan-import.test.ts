@@ -72,3 +72,64 @@ describe('keeping wrong values out', () => {
     expect(implausible({ testId: 'tsh', value: 0.01, unit: 'µIU/mL', lo: 0.4, hi: 4 })).toBe(false);
   });
 });
+
+describe('Flabs CBC screenshot (as read)', () => {
+  // Text as the reader rebuilt it from a real Flabs CBC report screenshot.
+  const text = `Name   Mr Dummy   Patient ID   PN2
+Age/Gender   20/Male   Report ID   RE1
+Referred By   Self   Collection Date :   24/06/2023 08:49 PM
+Phone No.   Report Date   24/06/2023 09:02 PM
+HAEMATOLOGY
+COMPLETE BLOOD COUNT (CBC)
+TEST DESCRIPTION   RESULT   REF. RANGE   UNIT
+Haemoglobin   15   13-17   g/dL
+Total Leucocyte Count   5000   4000 - 10000   fcumm
+Differential Leucocyte Count
+Neutrophils   50   40 - 80
+Lymphocytes   40   20-40
+Eosinophils   1   1-6
+Monocytes   9   2-10
+Basophils   0.00   0-1
+Absolute Leucocyte Count
+Absolute Neutrophils   2500.00   2000 - 7000   /cumm
+Absolute Lymphocytes   2000.00   1000 - 3000   /cumm
+Absolute Eosinophils   50.00   20-500   /cumm
+Absolute Monocytes   450.00   200 - 1000   jcumm
+RBC Indices
+RBC Count   5   45-55   Mil- lion/cumm
+MCV   80.00   81 - 101   fL
+MCH   30.00   27 -32   pg
+MCHC   37.50   315-345   Q/dL
+Hct   40   40-50   %
+RDW-CV   12   116-140   %
+Platelets Indices
+Platelet Count   300000   150000 - 410000   /cumm
+PCT   35
+MPV   8   75-115   fL
+PDW   9`;
+  const r = parseReport(text);
+  const by = Object.fromEntries(r.rows.map((x) => [x.testId, x]));
+
+  it('reads no test from the patient and date lines', () => {
+    expect(by.u_ph).toBeUndefined();
+    expect(by.pct).toBeUndefined();
+    expect(r.date?.getFullYear()).toBe(2023);
+  });
+
+  it('reads every result with its unit', () => {
+    expect(by.hb).toMatchObject({ value: 15, unit: 'g/dL', lo: 13, hi: 17 });
+    expect(by.wbc).toMatchObject({ value: 5000, unit: '/mm³', unitGuessed: false });
+    for (const [id, v] of [['neutp', 50], ['lymphp', 40], ['eosp', 1], ['monop', 9], ['basop', 0]] as const) expect(by[id]).toMatchObject({ value: v, unit: '%' });
+    expect(by.neut).toMatchObject({ value: 2500, unit: '/mm³' });
+    expect(by.lymph).toMatchObject({ value: 2000 });
+    expect(by.eos).toMatchObject({ value: 50, lo: 20, hi: 500 });
+    expect(by.mono).toMatchObject({ value: 450, unit: '/mm³', unitGuessed: false });
+    expect(by.rbc).toMatchObject({ value: 5, unit: 'million/mm³', lo: 4.5, hi: 5.5 });
+    expect(by.mcv).toMatchObject({ value: 80, lo: 81, hi: 101 });
+    expect(by.mchc).toMatchObject({ value: 37.5, unit: 'g/dL', lo: 31.5, hi: 34.5 });
+    expect(by.hct).toMatchObject({ value: 40, unit: '%' });
+    expect(by.rdw).toMatchObject({ value: 12, lo: 11.6, hi: 14 });
+    expect(by.plt).toMatchObject({ value: 300000, lo: 150000, hi: 410000 });
+    expect(by.mpv).toMatchObject({ value: 8, lo: 7.5, hi: 11.5 });
+  });
+});

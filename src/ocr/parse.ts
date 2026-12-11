@@ -99,8 +99,10 @@ const unitKey = (u: string) =>
     .replace(/²/g, '2')
     .replace(/×|\*/g, 'x')
     .replace(/\^/g, '')
+    // A unit wrapped in its cell: "Mil- lion/cumm".
+    .replace(/-\s+(?=\p{L})/gu, '')
     .replace(/\s+/g, '')
-    .replace(/cumm|cmm|mm3|cu\.?mm/g, 'mm3')
+    .replace(/[ce]umm|cmm|mm3|cu\.?mm/g, 'mm3')
     .replace(/mcl|ul/g, 'ul');
 
 /** Spellings seen on reports → a unit the catalog knows. */
@@ -181,6 +183,11 @@ function findUnit(test: LabTest, text: string): string | undefined {
   const k = unitKey(text)
     .replace(/^(p|µ)(?=g\/dl|g\/l|iu|lu|mol)/, 'u')
     .replace(/^(plu|ulu|piu)/, 'uiu')
+    // "/" read as f, J, l or | before a count unit ("fcumm", "Jcumm").
+    .replace(/(?<![a-z/])[fjli|](?=mm3|ul(?![a-z]))/g, '/')
+    // g read as Q or q ("Q/dL"); f read as l ("lL").
+    .replace(/(?<![a-z])q(?=\/dl|\/l(?![a-z])|m\/dl)/g, 'g')
+    .replace(/(?<![a-z])ll(?![a-z])/g, 'fl')
     .replace(/^(m?g|mmol|umol|ng|pg|ug|iu|u|meq)[il1](?=dl|l(?![a-z])|ml)/, '$1/');
   const allowed = labUnits(test);
   // Lakhs per cubic mm (South Asian reports): 1 lakh/mm³ = 100 ×10³/µL.
@@ -313,6 +320,9 @@ export function matchTests(label: string): string[] {
     // Allow one misread letter in longer names ("Haemoglobln", "尿和蛋白").
     for (const al of aliases()) {
       if (al.a.length < (al.latin ? 7 : 3)) continue;
+      // "尿pH" is one edit from "ph" (in "Phone"): a name in another script
+      // must share at least two of its own letters with the text.
+      if (!al.latin && [...al.a].filter((ch) => ch > '\u024f' && l.includes(ch)).length < 2) continue;
       if (nearIn(l, al.a)) hits.push({ id: al.id, len: al.a.length - 1 });
     }
     if (!hits.length) {
@@ -478,7 +488,7 @@ const tidy = (raw: string) => cleanNumbers(raw).replace(/[|¦]/g, ' ').replace(/
 
 /** Reads one line (or a few lines joined): the tests named in it and, if found, its result. */
 /** Column headings ("Test Result Units Reference Range") and patient details, never results. */
-const HEADER_WORDS = /\b(test|tests|result|results|units?|reference|range|flag|parameters?|investigations?|value|specimen|method|patient|name|age|sex|gender|dob|collected|reported|received|registered|doctor|physician|referred|ref\.? by|sample|lab no|uhid|mrn|barcode|page)\b/gi;
+const HEADER_WORDS = /\b(test|tests|result|results|units?|reference|range|flag|parameters?|investigations?|value|specimen|method|patient|name|age|sex|gender|dob|collected|collection|reported|report|received|registered|doctor|physician|referred|ref\.? by|sample|lab no|uhid|mrn|barcode|page|phone|mobile|email|address|date|id)\b/gi;
 function isHeader(line: string): boolean {
   return (line.match(HEADER_WORDS)?.length ?? 0) >= 3;
 }
@@ -669,15 +679,17 @@ function readValue(ids: string[], rest: string, section: 'urine' | 'blood' | nul
       if (test.unit === '/hpf' && /\b(nil|none|absent|negative|not seen)\b/i.test(rest)) return { testId: test.id, value: 0, unit: '/hpf', unitGuessed: false };
       continue;
     }
+    // A date ("24/06/2023") or a time is never a result.
+    if (/^\d{1,4}[/.-]\d{1,2}[/.-]\d{2,4}|^\d{1,2}:\d{2}/.test(rest.slice(rest.indexOf(numMatch[1])))) continue;
     const value = Number(numMatch[1]);
     const after = rest.slice((numMatch.index ?? 0) + numMatch[0].length);
-    let unit = findUnit(test, after.slice(0, 24));
+    let unit = findUnit(test, after.slice(0, 40));
     // "Neutrophils 3.5 ×10³/µL" is the count, "Neutrophils 60 %" the share.
     if (PCT_TO_ABS[test.id] && unit && unit !== '%') {
       const abs = LAB_BY_ID[PCT_TO_ABS[test.id]];
-      unit = findUnit(abs, after.slice(0, 24));
+      unit = findUnit(abs, after.slice(0, 40));
       test = abs;
-    } else if (ABS_TO_PCT[test.id] && unit === undefined && (value > 15 || /%/.test(after))) {
+    } else if (ABS_TO_PCT[test.id] && unit === undefined && (value > 15 || /%/.test(after) || pctByRange(test, after))) {
       test = LAB_BY_ID[ABS_TO_PCT[test.id]];
       unit = '%';
     } else if (PCT_TO_ABS[test.id] && !unit && /\d\s*%/.test(rest.slice(0, 12)) === false && value < 15 && /10|\/|lakh|cumm|µl|ul/i.test(after)) {
@@ -728,6 +740,12 @@ function readValue(ids: string[], rest: string, section: 'urine' | 'blood' | nul
     };
     lo = fixR(lo, rg?.[1]);
     hi = fixR(hi, rg?.[2] ?? undefined);
+    // "MPV 8   75 - 115": both range numbers lost their decimal point (7.5 - 11.5).
+    if (rg && lo != null && hi != null && /^\d{2,}$/.test(rg[1]) && /^\d{2,}$/.test(rg[2]) && v < lo / 5 && v >= lo / 10 && v <= (hi / 10) * 1.5 && !/^0\d/.test(rg[1])) {
+      lo /= 10;
+      hi /= 10;
+      fixed = true;
+    }
     if (lo != null && hi != null && !(hi > lo)) lo = hi = undefined;
     const vWin: [number | undefined, number | undefined] = lo != null || hi != null ? [lo, hi] : win;
     const zero = /^0\d/.test(numMatch[1]) && !padded ? Number(`0.${numMatch[1].slice(1)}`) : undefined;
@@ -745,6 +763,18 @@ function readValue(ids: string[], rest: string, section: 'urine' | 'blood' | nul
     return { testId: test.id, value: v, unit, lo, hi, unitGuessed: guessed, fixed, suggest };
   }
   return null;
+}
+
+/**
+ * "Eosinophils 1   1 - 6" with no unit: a range up to 100 that is far above
+ * any count in ×10³/µL is a range of shares in per cent.
+ */
+function pctByRange(abs: LabTest, after: string): boolean {
+  const rg = after.match(new RegExp(`(${NUM})\\s*(?:-|–|—|to)\\s*(${NUM})`));
+  if (!rg) return false;
+  const hi = Number(rg[2]);
+  const absHi = labLimits(abs, 'unspecified').hi;
+  return hi <= 100 && absHi != null && hi > absHi * 3 && Number(rg[1]) < hi;
 }
 
 /**
