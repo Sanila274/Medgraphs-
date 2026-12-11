@@ -21,12 +21,10 @@ const KIND_LABEL: Record<VitalKind, TKey> = {
   weight: 'vital.weight',
   spo2: 'vital.spo2',
   temperature: 'vital.temperature',
-  cholesterol: 'vital.cholesterol',
-  hba1c: 'vital.hba1c',
   mood: 'vital.mood',
   lab: 'nav.labTests',
 };
-const KIND_PAGE: Partial<Record<VitalKind, string>> = { mood: 'mood', spo2: 'spo2', temperature: 'temperature' };
+const KIND_PAGE: Partial<Record<VitalKind, string>> = { mood: 'mood', spo2: 'spo2', temperature: 'temperature', lab: 'labTests' };
 
 export const notificationsSupported = () => typeof window !== 'undefined' && 'Notification' in window;
 

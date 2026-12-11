@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import type { AppState, DoseLog, Medication, NewReading, Profile, Reading, Regimen, Settings, UserData } from './types';
+import type { AppState, DashCard, DoseLog, HealthNote, Medication, NewReading, Profile, Reading, Regimen, Settings, UserData } from './types';
+import { migrateState, migrateUser } from './migrate';
 import { nowIso, uid } from '../utils';
 
 const STORAGE_KEY = 'medanalytics:v1';
@@ -30,7 +31,7 @@ function load(): AppState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultState();
     const parsed = JSON.parse(raw) as AppState;
-    return { ...defaultState(), ...parsed, settings: { ...defaultState().settings, ...parsed.settings } };
+    return migrateState({ ...defaultState(), ...parsed, settings: { ...defaultState().settings, ...parsed.settings } });
   } catch {
     return defaultState();
   }
@@ -43,7 +44,7 @@ interface Ctx {
   settings: Settings;
   user: UserData | null;
   setSettings: (patch: Partial<Settings>) => void;
-  createProfile: (p: Omit<Profile, 'id' | 'createdAt'>) => void;
+  createProfile: (p: Omit<Profile, 'id' | 'createdAt'>, dashboard?: DashCard[]) => void;
   updateProfile: (patch: Partial<Profile>) => void;
   switchUser: (id: string | null) => void;
   deleteUser: (id: string) => void;
@@ -62,6 +63,11 @@ interface Ctx {
   logDose: (l: Omit<DoseLog, 'id' | 'recordedAt'>) => void;
   deleteLog: (id: string) => void;
   replaceUserData: (d: UserData) => void;
+  setDashboard: (cards: DashCard[] | undefined) => void;
+  /** Adds a past-records note and returns its id. */
+  addNote: (n: Omit<HealthNote, 'id' | 'createdAt'>) => string;
+  updateNote: (n: HealthNote) => void;
+  deleteNote: (id: string) => void;
 }
 
 const AppContext = createContext<Ctx | null>(null);
@@ -83,7 +89,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const onStorage = (e: StorageEvent) => {
       if (e.key === STORAGE_KEY && e.newValue) {
         try {
-          setState(JSON.parse(e.newValue));
+          setState(migrateState(JSON.parse(e.newValue)));
         } catch {
           /* ignore */
         }
@@ -110,14 +116,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       settings: state.settings,
       user,
       setSettings: (patch) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } })),
-      createProfile: (p) =>
+      createProfile: (p, dashboard) =>
         setState((s) => {
           const id = uid();
           const profile: Profile = { ...p, id, createdAt: nowIso() };
           return {
             ...s,
             activeUserId: id,
-            users: { ...s.users, [id]: { profile, readings: [], medications: [], doseLogs: [] } },
+            users: { ...s.users, [id]: { profile, readings: [], medications: [], doseLogs: [], dashboard } },
           };
         }),
       updateProfile: (patch) => updateUser((u) => ({ ...u, profile: { ...u.profile, ...patch } })),
@@ -170,7 +176,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
           return { ...u, doseLogs: [...others, { ...l, id: uid(), recordedAt: nowIso() }] };
         }),
       deleteLog: (id) => updateUser((u) => ({ ...u, doseLogs: u.doseLogs.filter((l) => l.id !== id) })),
-      replaceUserData: (d) => updateUser((u) => ({ ...d, profile: { ...d.profile, id: u.profile.id } })),
+      replaceUserData: (d) => updateUser((u) => migrateUser({ ...d, profile: { ...d.profile, id: u.profile.id } })),
+      setDashboard: (cards) => updateUser((u) => ({ ...u, dashboard: cards })),
+      addNote: (n) => {
+        const id = uid();
+        updateUser((u) => ({ ...u, notes: [...(u.notes ?? []), { ...n, id, createdAt: nowIso() }] }));
+        return id;
+      },
+      updateNote: (n) => updateUser((u) => ({ ...u, notes: (u.notes ?? []).map((x) => (x.id === n.id ? n : x)) })),
+      deleteNote: (id) => updateUser((u) => ({ ...u, notes: (u.notes ?? []).filter((x) => x.id !== id) })),
     };
   }, [state, updateUser]);
 

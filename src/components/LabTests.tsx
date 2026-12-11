@@ -1,17 +1,17 @@
 import { useMemo, useRef, useState } from 'react';
 import { useApp, useUser } from '../store/AppContext';
-import type { CholesterolReading, LabReading, NewReading, Reading } from '../store/types';
+import type { LabReading, NewReading, Reading } from '../store/types';
 import { useI18n, type TKey } from '../i18n';
 import {
-  EGFR_BANDS,
   LAB_BY_ID,
   LAB_CATEGORIES,
   LAB_TESTS,
   QUAL_OPTIONS,
-  classifyEgfr,
+  classifyGraded,
   classifyLab,
   classifyQual,
   fromCanonical,
+  gradedBands,
   hasSexRange,
   labBands,
   labDp,
@@ -49,34 +49,19 @@ export interface LabEntry {
 }
 
 /**
- * Turns entries into readings. Tests that have their own section (glucose,
- * HbA1c, cholesterol) are saved there, so every chart stays in one place.
+ * Turns entries into readings. Blood glucose tests are saved in Blood sugar, so
+ * every glucose chart stays in one place; everything else is a lab reading.
  */
 export function entriesToReadings(entries: LabEntry[], takenAt: string, via: 'manual' | 'scan'): NewReading[] {
   const out: NewReading[] = [];
-  let lipid: Omit<CholesterolReading, 'id'> | null = null;
   for (const e of entries) {
     const test = LAB_BY_ID[e.testId];
     if (!test) continue;
     const note = e.note?.trim() || undefined;
     const v = e.value;
-    switch (test.route) {
-      case 'bs:fasting':
-      case 'bs:random':
-        if (v != null) out.push({ kind: 'bloodSugar', mgdl: round(v, 1), context: test.route === 'bs:fasting' ? 'fasting' : 'random', takenAt, note });
-        continue;
-      case 'hba1c':
-        if (v != null) out.push({ kind: 'hba1c', percent: round(v, 1), takenAt, note });
-        continue;
-      case 'chol:total':
-      case 'chol:ldl':
-      case 'chol:hdl':
-      case 'chol:triglycerides':
-        if (v != null) {
-          lipid ??= { kind: 'cholesterol', takenAt, note };
-          lipid[test.route.slice(5) as 'total' | 'ldl' | 'hdl' | 'triglycerides'] = round(v, 1);
-        }
-        continue;
+    if (test.route === 'bs:fasting' || test.route === 'bs:random') {
+      if (v != null) out.push({ kind: 'bloodSugar', mgdl: round(v, 1), context: test.route === 'bs:fasting' ? 'fasting' : 'random', takenAt, note });
+      continue;
     }
     out.push({
       kind: 'lab',
@@ -91,7 +76,6 @@ export function entriesToReadings(entries: LabEntry[], takenAt: string, via: 'ma
       note,
     });
   }
-  if (lipid) out.push(lipid);
   return out;
 }
 
@@ -114,7 +98,10 @@ export function classifyLabReading(r: LabReading, sex: string): Classification {
   if (!test) return { level: 'info', labelKey: 'labs.noRange' };
   if (test.qual) return r.qual ? classifyQual(test, r.qual) : { level: 'info', labelKey: 'labs.noRange' };
   if (r.value == null) return { level: 'info', labelKey: 'labs.noRange' };
-  if (test.id === 'egfr' && r.refLo == null && r.refHi == null) return classifyEgfr(r.value);
+  if (r.refLo == null && r.refHi == null) {
+    const g = classifyGraded(test.id, r.value, sex);
+    if (g) return g;
+  }
   return classifyLab(r.value, readingLimits(r, test, sex));
 }
 
@@ -232,12 +219,21 @@ export function LabEntryModal({
   existing,
   testId,
   past,
+  defaultWhen,
+  defaultNote,
+  defaultValue,
   onClose,
+  onSaved,
 }: {
   existing?: LabReading;
   testId?: string;
   past?: boolean;
+  defaultWhen?: string;
+  defaultNote?: string;
+  /** Result to start with (as typed, in the default unit). */
+  defaultValue?: string;
   onClose: () => void;
+  onSaved?: () => void;
 }) {
   const { t, lang } = useI18n();
   const { addReadings, updateReading } = useApp();
@@ -247,11 +243,11 @@ export function LabEntryModal({
   const [unit, setUnit] = useState(existing?.unit ?? prefUnit);
   const u = test && labUnits(test).includes(unit) ? unit : (test ? prefUnit : '');
   const shown = (v?: number) => (v != null && test ? String(round(fromCanonical(test, v, u), labDp(test, u) + 1)) : '');
-  const [val, setVal] = useState(() => (existing ? (existing.qual ?? (test?.titer ? String(existing.value ?? '') : shown(existing.value))) : ''));
+  const [val, setVal] = useState(() => (existing ? (existing.qual ?? (test?.titer ? String(existing.value ?? '') : shown(existing.value))) : (defaultValue ?? '')));
   const [lo, setLo] = useState(shown(existing?.refLo));
   const [hi, setHi] = useState(shown(existing?.refHi));
-  const [when, setWhen] = useState(toLocalInput(existing?.takenAt ?? (past ? new Date(Date.now() - 86400000) : new Date())));
-  const [note, setNote] = useState(existing?.note ?? '');
+  const [when, setWhen] = useState(toLocalInput(existing?.takenAt ?? defaultWhen ?? (past ? new Date(Date.now() - 86400000) : new Date())));
+  const [note, setNote] = useState(existing?.note ?? defaultNote ?? '');
   const another = useRef(false);
 
   const numeric = !!test && !test.qual && !test.titer;
@@ -282,7 +278,10 @@ export function LabEntryModal({
     const takenAt = fromLocalInput(when);
     const rs = entriesToReadings([entry], takenAt, 'manual');
     if (existing && rs[0]?.kind === 'lab') updateReading({ ...(rs[0] as LabReading), id: existing.id, via: existing.via });
-    else addReadings(rs);
+    else {
+      addReadings(rs);
+      onSaved?.();
+    }
     toast(test.route ? t('labs.savedElsewhere', { name: labName(test, lang.code) }) : t('settings.saved'));
     if (another.current) {
       another.current = false;
@@ -398,8 +397,13 @@ function LabReferenceCard({ test, unit }: { test: LabTest; unit: string }) {
         <h2>{t('common.yourReference')}</h2>
         <span className="pill">{t(`labs.cat.${test.cat}` as TKey)}</span>
       </div>
-      {test.id === 'egfr' ? (
-        <BandList bands={EGFR_BANDS} unit={unit} />
+      {gradedBands(test.id, profile.sex) ? (
+        <BandList
+          bands={gradedBands(test.id, profile.sex)!.map((b) => ({ ...b, from: f(b.from), to: f(b.to) }))}
+          unit={unit}
+          dp={dp}
+          minus={Math.pow(10, -dp)}
+        />
       ) : test.qual ? (
         <p>{t('labs.expectedIs', { v: t(`labs.q.${test.qual === 'colour' ? 'yellow' : test.qual === 'clarity' ? 'clear' : test.qual === 'ubg' ? 'normal' : test.qual === 'amount' ? 'nil' : 'negative'}` as TKey) })}</p>
       ) : lim.lo != null || lim.hi != null ? (
@@ -437,7 +441,7 @@ function LabReferenceCard({ test, unit }: { test: LabTest; unit: string }) {
         </span>
       </div>
       {src && <SourceList ids={[src]} />}
-      <span className="faint" style={{ fontSize: 12 }}>
+      <span className="faint" style={{ fontSize: '0.75rem' }}>
         {labName(test, 'en') !== labName(test, lang.code) ? labName(test, 'en') : ''}
       </span>
     </div>
@@ -478,7 +482,8 @@ function TestDetail({ test }: { test: LabTest }) {
 
   // Range shown on the chart: the latest report's own range, otherwise the built-in one.
   const lim = latest && numeric ? readingLimits(latest, test, sex) : labLimits(test, sex);
-  const bandsRaw = test.id === 'egfr' && !(lim as { fromReport?: boolean }).fromReport ? EGFR_BANDS : labBands(lim);
+  const graded = gradedBands(test.id, sex);
+  const bandsRaw = graded && !(lim as { fromReport?: boolean }).fromReport ? graded : labBands(lim);
   const bandsC = bandsRaw.map((b) => ({ ...b, from: fromCanonical(test, b.from, unit), to: fromCanonical(test, b.to, unit) }));
   const finite = [...vals, ...[lim.lo, lim.hi].filter((x): x is number => x != null).map((x) => fromCanonical(test, x, unit))];
   const yLo = finite.length ? Math.min(...finite) : 0;
@@ -519,7 +524,7 @@ function TestDetail({ test }: { test: LabTest }) {
           <div className="notice" role="note">
             <div>
               {t('labs.routeNote')}{' '}
-              <a href={`#/${test.route.startsWith('bs') ? 'bloodSugar' : 'labs'}`}>{t('labs.openSection')}</a>
+              <a href="#/bloodSugar">{t('labs.openSection')}</a>
             </div>
           </div>
         ) : !rows.length ? (
@@ -646,10 +651,14 @@ export function LabTestsPage() {
   const fmt = useLabFormat();
   const { settings } = useApp();
   const [q, setQ] = useState('');
-  const [cat, setCat] = useState<LabCategory | 'all'>('all');
-  const [sel, setSel] = useState<string>(() => new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('test') ?? '');
+  const params = new URLSearchParams(window.location.hash.split('?')[1] ?? '');
+  const [cat, setCat] = useState<LabCategory | 'all'>(() => {
+    const c = params.get('cat') as LabCategory | null;
+    return c && LAB_CATEGORIES.includes(c) ? c : 'all';
+  });
+  const [sel, setSel] = useState<string>(() => params.get('test') ?? '');
+  const [scanning, setScanning] = useState(() => params.get('scan') === '1');
   const [adding, setAdding] = useState(false);
-  const [scanning, setScanning] = useState(false);
 
   const labs = user.readings.filter((r): r is LabReading => r.kind === 'lab');
   const withData = useMemo(() => {

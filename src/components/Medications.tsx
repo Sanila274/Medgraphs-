@@ -220,19 +220,36 @@ function RegimenFields({
   );
 }
 
-export function MedicationModal({ existing, past, onClose }: { existing?: Medication; past?: boolean; onClose: () => void }) {
+export function MedicationModal({
+  existing,
+  past,
+  defaultName,
+  defaultStart,
+  defaultNotes,
+  onClose,
+  onSaved,
+}: {
+  existing?: Medication;
+  past?: boolean;
+  /** Starting values, e.g. from a Past records note. */
+  defaultName?: string;
+  defaultStart?: string;
+  defaultNotes?: string;
+  onClose: () => void;
+  onSaved?: () => void;
+}) {
   const { t } = useI18n();
   const user = useUser();
   const { addMedication, updateMedication, addDoseLogs } = useApp();
   const [backfill, setBackfill] = useState(true);
-  const [name, setName] = useState(existing?.name ?? '');
+  const [name, setName] = useState(existing?.name ?? defaultName ?? '');
   const [color, setColor] = useState(existing?.color ?? MED_COLORS[user.medications.length % MED_COLORS.length]);
-  const [notes, setNotes] = useState(existing?.notes ?? '');
+  const [notes, setNotes] = useState(existing?.notes ?? defaultNotes ?? '');
   const [dose, setDose] = useState('');
   const [unit, setUnit] = useState<DoseUnit>('mg');
   const [freq, setFreq] = useState<Frequency>('OD');
   const [times, setTimes] = useState<string[]>(DEFAULT_TIMES.OD);
-  const [start, setStart] = useState(toLocalInput(past ? new Date(Date.now() - 30 * 86400000) : new Date()));
+  const [start, setStart] = useState(toLocalInput(defaultStart ?? (past ? new Date(Date.now() - 30 * 86400000) : new Date())));
   const [isPast, setIsPast] = useState(!!past);
   const [stopOn, setStopOn] = useState(toLocalInput(new Date()));
 
@@ -277,6 +294,7 @@ export function MedicationModal({ existing, past, onClose }: { existing?: Medica
           },
         ],
       });
+      onSaved?.();
       if (backfill && pastSlots.length) {
         addDoseLogs(
           pastSlots.map((s) => ({
@@ -575,12 +593,11 @@ function MedicationDetail({ med }: { med: Medication }) {
   } else if (compare === 'temp') {
     cmpData = inWin(m.temp).map((r) => ({ t: +new Date(r.takenAt), v: m.showT(r.celsius) }));
     cmpSeries = [{ key: 'v', name: t('vital.temperature'), color: p.temp, unit: m.tLabel, dp: 1 }];
-  } else if (compare === 'ldl') {
-    cmpData = inWin(m.chol.filter((r) => r.ldl != null)).map((r) => ({ t: +new Date(r.takenAt), v: m.showL(r.ldl!) }));
-    cmpSeries = [{ key: 'v', name: t('lab.ldl'), color: p.lipid, unit: m.gLabel, dp: m.lDp }];
-  } else if (compare === 'a1c') {
-    cmpData = inWin(m.a1c).map((r) => ({ t: +new Date(r.takenAt), v: r.percent }));
-    cmpSeries = [{ key: 'v', name: t('vital.hba1c'), color: p.a1c, unit: '%', dp: 1 }];
+  } else if (compare === 'ldl' || compare === 'a1c') {
+    const id = compare === 'ldl' ? 'ldl' : 'hba1c';
+    const lu = m.labUnit(id);
+    cmpData = inWin(m.lab(id)).map((r) => ({ t: +new Date(r.takenAt), v: lu.show(r.value!) }));
+    cmpSeries = [{ key: 'v', name: compare === 'ldl' ? t('lab.ldl') : t('vital.hba1c'), color: compare === 'ldl' ? p.lipid : p.a1c, unit: lu.unit, dp: lu.dp }];
   } else if (compare === 'mood') {
     cmpData = inWin(m.mood).map((r) => ({ t: +new Date(r.takenAt), v: r.mood }));
     cmpSeries = [{ key: 'v', name: t('vital.mood'), color: p.mood, unit: '1–5' }];

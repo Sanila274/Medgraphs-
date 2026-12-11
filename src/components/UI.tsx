@@ -106,13 +106,13 @@ export function Segmented<T extends string>({
   onChange,
 }: {
   value: T;
-  options: { value: T; label: string }[];
+  options: { value: T; label: ReactNode }[];
   onChange: (v: T) => void;
 }) {
   return (
     <div className="segmented">
       {options.map((o) => (
-        <button key={o.value} type="button" className={value === o.value ? 'active' : ''} onClick={() => onChange(o.value)}>
+        <button key={o.value} type="button" className={value === o.value ? 'active' : ''} onClick={() => onChange(o.value)} aria-pressed={value === o.value}>
           {o.label}
         </button>
       ))}

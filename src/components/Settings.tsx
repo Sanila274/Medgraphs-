@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp, useUser } from '../store/AppContext';
-import type { GlucoseUnit, HeightUnit, TempUnit, Theme, UserData, WeightUnit } from '../store/types';
+import type { GlucoseUnit, HeightUnit, TempUnit, TextSize, Theme, UserData, WeightUnit } from '../store/types';
 import { RemindersCard } from './Reminders';
 import { LockCard } from './Lock';
 import { sampleData } from '../store/sample';
@@ -17,6 +17,17 @@ export function SettingsPage() {
   const { state, settings, setSettings, updateProfile, switchUser, deleteUser, replaceUserData } = useApp();
   const [draft, setDraft] = useState<ProfileDraft>(draftFrom(user.profile));
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // "More → Text size" opens Settings at the text size choice.
+  useEffect(() => {
+    const focus = new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('focus');
+    const el = focus ? document.getElementById(focus === 'text' ? 'text-size' : focus) : null;
+    if (el) {
+      el.scrollIntoView({ block: 'center' });
+      el.classList.add('flash');
+      el.querySelector('button')?.focus({ preventScroll: true });
+    }
+  }, []);
 
   const saveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -36,9 +47,6 @@ export function SettingsPage() {
       if (r.kind === 'heartRate') rows.push([r.kind, r.takenAt, local, String(r.bpm), '', '', '', r.note ?? '']);
       if (r.kind === 'spo2') rows.push([r.kind, r.takenAt, local, String(r.percent), '', '', '', r.note ?? '']);
       if (r.kind === 'temperature') rows.push([r.kind, r.takenAt, local, String(round(r.celsius, 2)), '', '', r.site ?? '', r.note ?? '']);
-      if (r.kind === 'hba1c') rows.push([r.kind, r.takenAt, local, String(r.percent), '', '', '', r.note ?? '']);
-      if (r.kind === 'cholesterol')
-        rows.push([r.kind, r.takenAt, local, String(r.total ?? ''), String(r.ldl ?? ''), String(r.hdl ?? ''), String(r.triglycerides ?? ''), r.note ?? '']);
       if (r.kind === 'mood') rows.push([r.kind, r.takenAt, local, String(r.mood), String(r.severity ?? ''), '', r.symptoms.join(';'), r.note ?? '']);
       if (r.kind === 'pulse') rows.push([r.kind, r.takenAt, local, String(r.bpm), r.rhythm ?? '', '', r.site ?? '', r.note ?? '']);
       if (r.kind === 'bloodPressure') rows.push([r.kind, r.takenAt, local, String(r.systolic), String(r.diastolic), String(r.pulse ?? ''), '', r.note ?? '']);
@@ -85,6 +93,19 @@ export function SettingsPage() {
               <h2>{t('settings.appearance')}</h2>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div className="field" id="text-size">
+                <span className="field-label">{t('settings.textSize')}</span>
+                <Segmented<TextSize>
+                  value={settings.textSize ?? 'normal'}
+                  onChange={(v) => setSettings({ textSize: v })}
+                  options={[
+                    { value: 'normal', label: <><b className="text-a" style={{ fontSize: '0.85em' }}>A</b> {t('settings.text.normal')}</> },
+                    { value: 'large', label: <><b className="text-a" style={{ fontSize: '1.05em' }}>A</b> {t('settings.text.large')}</> },
+                    { value: 'xl', label: <><b className="text-a" style={{ fontSize: '1.3em' }}>A</b> {t('settings.text.xl')}</> },
+                  ]}
+                />
+                <span className="hint">{t('settings.textSizeHint')}</span>
+              </div>
               <div className="field">
                 <span className="field-label">{t('settings.theme')}</span>
                 <Segmented<Theme>
@@ -163,8 +184,12 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <RemindersCard />
-        <LockCard />
+        <div id="reminders" className="focus-wrap">
+          <RemindersCard />
+        </div>
+        <div id="lock" className="focus-wrap">
+          <LockCard />
+        </div>
 
         <div className="card">
           <div className="card-head">

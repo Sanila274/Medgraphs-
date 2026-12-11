@@ -3,7 +3,8 @@ import { useApp } from '../store/AppContext';
 import type { Ethnicity, Profile, Sex } from '../store/types';
 import { useI18n, LANGUAGES, type TKey } from '../i18n';
 import { cmToFtIn, ftInToCm, round } from '../utils';
-import { IconMoon, IconPlus, IconSun, IconUser } from './Icons';
+import { IconCheck, IconMoon, IconPlus, IconSun, IconUser } from './Icons';
+import { DEFAULT_TRACK, TRACK_CHOICES, cardsForChoices } from './Dashboard';
 import { Credit, Logo } from './UI';
 
 export const ETHNICITIES: Ethnicity[] = [
@@ -212,6 +213,7 @@ export function Onboarding({ resolved, onCancel }: { resolved: 'light' | 'dark';
   const { state, createProfile, switchUser } = useApp();
   const [draft, setDraft] = useState<ProfileDraft>(draftFrom());
   const [error, setError] = useState(false);
+  const [track, setTrack] = useState<string[]>(DEFAULT_TRACK);
   const existing = onCancel ? [] : Object.values(state.users);
 
   const submit = (e: React.FormEvent) => {
@@ -220,7 +222,7 @@ export function Onboarding({ resolved, onCancel }: { resolved: 'light' | 'dark';
       setError(true);
       return;
     }
-    createProfile(draftToProfile(draft));
+    createProfile(draftToProfile(draft), cardsForChoices(track));
   };
 
   return (
@@ -253,6 +255,26 @@ export function Onboarding({ resolved, onCancel }: { resolved: 'light' | 'dark';
         )}
 
         <ProfileFields draft={draft} onChange={(d) => (setDraft(d), setError(false))} />
+        <div className="field" style={{ marginTop: 18 }}>
+          <div className="field-label">{t('onboarding.track')}</div>
+          <span className="hint">{t('onboarding.trackHint')}</span>
+          <div className="chips" style={{ marginTop: 8 }}>
+            {TRACK_CHOICES.map((c) => {
+              const on = track.includes(c.id);
+              return (
+                <button
+                  type="button"
+                  key={c.id}
+                  className={`chip ${on ? 'on' : ''}`}
+                  aria-pressed={on}
+                  onClick={() => setTrack((l) => (on ? l.filter((x) => x !== c.id) : [...l, c.id]))}
+                >
+                  {on && <IconCheck size={14} />} {t(c.key)}
+                </button>
+              );
+            })}
+          </div>
+        </div>
         {error && (
           <p style={{ color: 'var(--danger)', fontSize: '0.86rem', margin: '12px 0 0' }} role="alert">
             {t('onboarding.required')}

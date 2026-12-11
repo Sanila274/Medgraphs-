@@ -59,11 +59,14 @@ export function sampleData(base: UserData): UserData {
     // Lab tests: at the start and after ~10 weeks
     if (i === 2 || i === 75) {
       const late = i === 75;
-      readings.push({ id: uid(), kind: 'cholesterol', takenAt: at(8, 0).toISOString(), total: late ? 196 : 214, ldl: late ? 122 : 138, hdl: 46, triglycerides: late ? 150 : 168, fasting: true });
-      readings.push({ id: uid(), kind: 'hba1c', takenAt: at(8, 0).toISOString(), percent: late ? 6.1 : 6.6 });
       const lab = (test: string, value: number, unit?: string) =>
         readings.push({ id: uid(), kind: 'lab', test, value, unit, takenAt: at(8, 0).toISOString(), via: 'manual' });
       const word = (test: string, qual: string) => readings.push({ id: uid(), kind: 'lab', test, qual, takenAt: at(8, 0).toISOString(), via: 'manual' });
+      lab('chol', late ? 196 : 214, 'mg/dL');
+      lab('ldl', late ? 122 : 138, 'mg/dL');
+      lab('hdl', 46, 'mg/dL');
+      lab('tg', late ? 150 : 168, 'mg/dL');
+      lab('hba1c', late ? 6.1 : 6.6, '%');
       lab('hb', late ? 13.1 : 12.4, 'g/dL');
       lab('wbc', late ? 6.8 : 7.9, '×10³/µL');
       lab('plt', late ? 262 : 241, '×10³/µL');
