@@ -2,8 +2,9 @@ import { useMemo, useRef, useState } from 'react';
 import { useApp } from '../store/AppContext';
 import { useI18n, type TKey } from '../i18n';
 import { LAB_BY_ID, LAB_CATEGORIES, LAB_TESTS, labName, labUnits, toCanonical, type LabTest } from '../reference/labs';
-import { OCR_LANG, parseReport, type ScanRow } from '../ocr/parse';
-import { readImages } from '../ocr/read';
+import { implausible, OCR_LANG, parseReport, type ScanRow } from '../ocr/parse';
+import { PdfPasswordError, readFiles, type ReadStage } from '../ocr/read';
+import { UploadHowTo } from './UploadHowTo';
 import { fromLocalInput, toLocalInput } from '../utils';
 import { DateTimeField, Modal, toast } from './UI';
 import { entriesToReadings, LabValueInput, type LabEntry } from './LabTests';
@@ -24,13 +25,18 @@ const OCR_LANGS: { code: string; label: string }[] = [
 
 type Step = 'pick' | 'reading' | 'review';
 
+const isImage = (f: File) => f.type.startsWith('image/');
+
 export function ScanReportModal({ onClose }: { onClose: () => void }) {
   const { t, lang } = useI18n();
   const { addReadings } = useApp();
   const [step, setStep] = useState<Step>('pick');
   const [langs, setLangs] = useState<string[]>(() => [...new Set(['eng', OCR_LANG[lang.code] ?? 'eng'])]);
   const [progress, setProgress] = useState(0);
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState<ReadStage>('loading');
+  const [exact, setExact] = useState(false);
+  const [pasting, setPasting] = useState(false);
+  const [pasted, setPasted] = useState('');
   const [text, setText] = useState('');
   const [rows, setRows] = useState<ScanRow[]>([]);
   const [when, setWhen] = useState(toLocalInput(new Date()));
@@ -42,30 +48,45 @@ export function ScanReportModal({ onClose }: { onClose: () => void }) {
 
   const toggleLang = (c: string) => setLangs((l) => (l.includes(c) ? (l.length > 1 ? l.filter((x) => x !== c) : l) : [...l, c]));
 
+  const showResult = (all: string, isExact: boolean) => {
+    setText(all);
+    setExact(isExact);
+    const res = parseReport(all);
+    setRows(res.rows);
+    setDateFound(false);
+    if (res.date) {
+      setWhen(toLocalInput(res.date));
+      setDateFound(true);
+    }
+    setStep('review');
+  };
+
   const run = async (files: FileList | null) => {
     if (!files?.length) return;
+    const list = [...files];
     setError('');
     setStep('reading');
     setProgress(0);
-    setPreview([...files].map((f) => URL.createObjectURL(f)));
+    setStatus('loading');
+    setPreview(list.filter(isImage).map((f) => URL.createObjectURL(f)));
     try {
-      const all = await readImages([...files], langs, (st, p) => {
+      const res = await readFiles(list, langs, (st, p) => {
         setStatus(st);
-        if (st === 'recognizing text') setProgress(p);
+        setProgress(p);
       });
-      setText(all);
-      const res = parseReport(all);
-      setRows(res.rows);
-      if (res.date) {
-        setWhen(toLocalInput(res.date));
-        setDateFound(true);
-      }
-      setStep('review');
+      showResult(res.text, res.exact && !res.ocr);
     } catch (e) {
       console.error(e);
-      setError(t('scan.failed'));
+      setError(e instanceof PdfPasswordError ? t('scan.pdfPassword') : t('scan.failed'));
       setStep('pick');
     }
+  };
+
+  const readPasted = () => {
+    if (!pasted.trim()) return;
+    setError('');
+    setPreview([]);
+    showResult(pasted, true);
   };
 
   const update = (key: string, patch: Partial<ScanRow>) => setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...patch } : r)));
@@ -118,6 +139,7 @@ export function ScanReportModal({ onClose }: { onClose: () => void }) {
       {step === 'pick' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <p style={{ margin: 0 }}>{t('scan.intro')}</p>
+          <UploadHowTo />
           <div className="notice warn" role="note">
             <IconAlert size={18} />
             <div>{t('scan.betaNote')}</div>
@@ -126,6 +148,31 @@ export function ScanReportModal({ onClose }: { onClose: () => void }) {
             <IconAlert size={18} />
             <div>{t('scan.privacy')}</div>
           </div>
+          <div className="row">
+            <button className="btn primary" type="button" onClick={() => fileRef.current?.click()}>
+              <IconUpload size={16} /> {t('scan.chooseImage')}
+            </button>
+            <button className="btn" type="button" onClick={() => camRef.current?.click()}>
+              <IconCamera size={16} /> {t('scan.takePhoto')}
+            </button>
+            <button className="btn" type="button" aria-expanded={pasting} onClick={() => setPasting((v) => !v)}>
+              <IconPlus size={16} /> {t('scan.paste')}
+            </button>
+            <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => run(e.target.files)} />
+            <input ref={fileRef} type="file" accept="image/*,application/pdf,.pdf,text/plain,.txt" multiple hidden onChange={(e) => run(e.target.files)} />
+          </div>
+          {pasting && (
+            <div className="paste-box">
+              <label htmlFor="scan-paste">{t('scan.pasteHint')}</label>
+              <textarea id="scan-paste" className="input" value={pasted} placeholder={t('scan.pastePlaceholder')} onChange={(e) => setPasted(e.target.value)} />
+              <div>
+                <button className="btn primary sm" type="button" disabled={!pasted.trim()} onClick={readPasted}>
+                  {t('scan.readText')}
+                </button>
+              </div>
+            </div>
+          )}
+          {error && <div className="notice warn">{error}</div>}
           <div className="field">
             <label>{t('scan.languages')}</label>
             <div className="chips">
@@ -137,29 +184,18 @@ export function ScanReportModal({ onClose }: { onClose: () => void }) {
             </div>
             <span className="hint">{t('scan.languagesHint')}</span>
           </div>
-          <div className="row">
-            <button className="btn primary" type="button" onClick={() => camRef.current?.click()}>
-              <IconCamera size={16} /> {t('scan.takePhoto')}
-            </button>
-            <button className="btn" type="button" onClick={() => fileRef.current?.click()}>
-              <IconUpload size={16} /> {t('scan.chooseImage')}
-            </button>
-            <input ref={camRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => run(e.target.files)} />
-            <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => run(e.target.files)} />
-          </div>
           <ul className="faint" style={{ margin: 0, paddingInlineStart: 18 }}>
             <li>{t('scan.tip1')}</li>
             <li>{t('scan.tip2')}</li>
             <li>{t('scan.tip3')}</li>
           </ul>
-          {error && <div className="notice warn">{error}</div>}
         </div>
       )}
 
       {step === 'reading' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14, alignItems: 'center', padding: '10px 0' }}>
           {preview[0] && <img src={preview[0]} alt="" style={{ maxHeight: 180, maxWidth: '100%', borderRadius: 8, opacity: 0.8 }} />}
-          <b>{status === 'recognizing text' ? t('scan.reading') : t('scan.loading')}</b>
+          <b>{status === 'pdf' ? t('scan.readingPdf') : status === 'reading' ? t('scan.reading') : t('scan.loading')}</b>
           <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
             <span style={{ width: `${Math.round(progress * 100)}%` }} />
           </div>
@@ -169,6 +205,12 @@ export function ScanReportModal({ onClose }: { onClose: () => void }) {
 
       {step === 'review' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {exact && (
+            <div className="notice" role="note">
+              <IconAlert size={18} />
+              <div>{t('scan.fromText')}</div>
+            </div>
+          )}
           <div className="notice warn" role="note">
             <IconAlert size={18} />
             <div>{t('scan.check')}</div>
@@ -264,6 +306,7 @@ function ScanRowEditor({ row, onChange, onRemove }: { row: ScanRow; onChange: (p
           </span>
         )}
         {row.fixed && <span className="scan-warn">{t('scan.fixedRange')}</span>}
+        {test && numeric && implausible(row) && <span className="scan-warn">{t('scan.implausible')}</span>}
         {row.raw && (
           <span className="faint scan-raw">
             “{row.raw}”{row.unitGuessed && numeric ? ` · ${t('scan.unitGuessed')}` : ''}

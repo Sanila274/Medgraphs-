@@ -26,6 +26,8 @@ export interface ScanRow {
   /** True when a lost decimal point was put back (the value read is in `suggest`). */
   corrected?: boolean;
   include: boolean;
+  /** True when the value is far outside anything usual for this test: likely misread. */
+  implausible?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -318,6 +320,22 @@ export function matchTests(label: string): string[] {
       const f = ocrFold(label);
       for (const al of folded()) if (al.a.length >= 5 && !al.a.includes(' ') && f.split(' ').some((w) => w.length >= al.a.length && within1(w, al.a))) hits.push({ id: al.id, len: al.a.length - 1 });
     }
+    if (!hits.length) {
+      // Long names with two misread letters ("Haernog1obin", "Triglyceridcs",
+      // "Alkaline Phosphtase"): compare whole words, allowing two edits.
+      const words = ocrFold(label).split(' ').filter(Boolean);
+      for (const al of folded()) {
+        if (al.a.length < 10) continue;
+        const k = al.a.split(' ').length;
+        for (let i = 0; i + k <= words.length; i++) {
+          const w = words.slice(i, i + k).join(' ');
+          if (Math.abs(w.length - al.a.length) <= 2 && editDistance(w, al.a, 2) <= 2) {
+            hits.push({ id: al.id, len: al.a.length - 2 });
+            break;
+          }
+        }
+      }
+    }
     if (!hits.length) return [];
   }
   const max = Math.max(...hits.map((h) => h.len));
@@ -353,6 +371,30 @@ function within1(a: string, b: string): boolean {
     }
   }
   return edits + (a.length - i) + (b.length - j) <= 1;
+}
+
+/** Edits (insert, delete, change, swap two letters) to turn a into b; stops counting above `max`. */
+export function editDistance(a: string, b: string, max: number): number {
+  const m = a.length;
+  const n = b.length;
+  if (Math.abs(m - n) > max) return max + 1;
+  let pp = new Array<number>(n + 1).fill(0);
+  let p = Array.from({ length: n + 1 }, (_, j) => j);
+  for (let i = 1; i <= m; i++) {
+    const c = new Array<number>(n + 1);
+    c[0] = i;
+    let rowMin = c[0];
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], pp[j - 2] + 1);
+      rowMin = Math.min(rowMin, c[j]);
+    }
+    if (rowMin > max) return max + 1;
+    pp = p;
+    p = c;
+  }
+  return p[n];
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -445,7 +487,8 @@ function readLine(line: string, section: Section): { ids: string[]; row: Found |
   if (isHeader(line)) return { ids: [], row: null, len: 0 };
   // The name ends where a stand-alone number starts; names such as "Free T4",
   // "CA 19-9" or "25-OH vitamin D" contain digits, so try each number in turn.
-  const starts = [...line.matchAll(/(?:^|\s)[<>≤≥]?\d/g)].map((m) => (m.index ?? 0) + (m[0].length > 1 && /\s/.test(m[0][0]) ? 1 : 0));
+  // "25-Hydroxy", "25-OH" are part of a name, never the result.
+  const starts = [...line.matchAll(/(?:^|\s)[<>≤≥]?\d(?!\d*-\p{L})/gu)].map((m) => (m.index ?? 0) + (m[0].length > 1 && /\s/.test(m[0][0]) ? 1 : 0));
   let ids: string[] = [];
   let cut = line.length;
   let len = 0;
@@ -458,6 +501,9 @@ function readLine(line: string, section: Section): { ids: string[]; row: Found |
     }
   }
   if (!ids.length) return { ids, row: null, len };
+  // "Rheumatoid Factor   IU/mL   < 14": the value was not read and the
+  // number is the range after the unit; never take it for the result.
+  if (cut < line.length && (/[<>≤≥]\s*$/.test(line.slice(0, cut)) || /^[<>≤≥]/.test(line.slice(cut))) && /\p{L}\s*\/\s*\p{L}|%/u.test(line.slice(nameLen(line, ids), cut).replace(/[<>≤≥]\s*$/, ''))) return { ids, row: null, len };
   // Words such as "Negative" can sit right after the name with no number.
   const rest = line.slice(cut === line.length ? Math.min(line.length, nameLen(line, ids)) : cut);
   return { ids, row: readValue(ids, rest, section), len };
@@ -503,7 +549,7 @@ export function parseReport(text: string, opts: { preferMonthFirst?: boolean } =
           : // "HDL" / "Cholesterol 42", "Glucose," / "Fasting 104": the name spans both lines.
             joined.row && joined.len > Math.max(got.len, next.len)
             ? joined
-            : spliced?.row && spliced.len > got.len
+            : spliced?.row && spliced.len > got.len && spliced.len > next.len
               ? spliced
               : null;
       if (pick) {
@@ -538,8 +584,43 @@ export function parseReport(text: string, opts: { preferMonthFirst?: boolean } =
     if (!had || (had.lo == null && had.hi == null && (r.lo != null || r.hi != null))) best.set(r.testId, r);
   }
   const uniq = rows.filter((r) => best.get(r.testId) === r);
+  fixDifferentialUnits(uniq);
   checkDifferential(uniq);
+  for (const r of uniq) r.implausible = implausible(r) || undefined;
   return { rows: uniq, date: findDate(text, opts.preferMonthFirst) };
+}
+
+/**
+ * "Eosinophils 4" with no unit read, next to "Neutrophils 62 %": a share in
+ * per cent like the others, not a count.
+ */
+function fixDifferentialUnits(rows: ScanRow[]) {
+  const pctRows = rows.filter((r) => r.testId in PCT_TO_ABS && r.unit === '%' && !r.unitGuessed);
+  if (pctRows.length < 2) return;
+  for (const r of rows) {
+    const pid = ABS_TO_PCT[r.testId];
+    if (!pid || !r.unitGuessed || r.value == null || r.value > 100 || rows.some((x) => x.testId === pid)) continue;
+    r.testId = pid;
+    r.unit = '%';
+  }
+}
+
+/**
+ * True when a value is far outside what the test can usually be: more than
+ * 100 %, or twenty times above the report's own range, or fifty times above
+ * the usual range. Such numbers are usually misread or in another unit, so
+ * the review screen asks to check them (a few, such as a high CRP, can be real).
+ */
+export function implausible(r: Pick<ScanRow, 'testId' | 'value' | 'unit' | 'lo' | 'hi'>): boolean {
+  const test = LAB_BY_ID[r.testId];
+  if (!test || test.qual || test.titer || r.value == null || !Number.isFinite(r.value)) return false;
+  const v = r.value;
+  if (v < 0 || (r.unit === '%' && v > 100)) return true;
+  // Only the high side: very low values (a suppressed TSH) are often real.
+  if (r.hi != null && r.hi > 0 && v > r.hi * 20) return true;
+  const lim = labLimits(test, 'unspecified');
+  const c = toCanonical(test, v, r.unit);
+  return lim.hi != null && lim.hi > 0 && c > lim.hi * 50;
 }
 
 /**
@@ -570,7 +651,7 @@ function readValue(ids: string[], rest: string, section: 'urine' | 'blood' | nul
     const ub = LAB_BY_ID[b].cat === 'urine' ? 1 : 0;
     return section === 'urine' ? ub - ua : ua - ub;
   });
-  const numMatch = rest.match(new RegExp(`(?:^|[^\\d.])(${NUM})`));
+  const numMatch = rest.match(new RegExp(`(?:^|[^\\d.])(${NUM})(?!\\d*-\\p{L})`, 'u'));
   const titerMatch = rest.match(/1\s*[:：]\s*(\d{2,5})/);
   for (const id of ordered) {
     let test = LAB_BY_ID[id];

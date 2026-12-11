@@ -1789,3 +1789,168 @@ input[type='range'] {
   .mobile-brand .clock { font-size: 0.68rem; }
   .person-btn { padding: 3px 6px 3px 3px; gap: 4px; }
 }
+
+/* "How to upload" picture on the report reader: a screenshot cropped to the results table. */
+.howto {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-soft);
+}
+.howto-art {
+  width: 104px;
+  flex: none;
+  height: auto;
+}
+.howto-text h3 {
+  margin: 0 0 6px;
+  font-size: 0.98rem;
+}
+.howto-text ol {
+  margin: 0;
+  padding-inline-start: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+  color: var(--text-2);
+}
+@media (max-width: 480px) {
+  .howto {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .howto-art {
+    align-self: center;
+    width: 96px;
+  }
+}
+.howto-phone {
+  fill: var(--bg-elev);
+  stroke: var(--text-3);
+  stroke-width: 2;
+}
+.howto-screen {
+  fill: #fff;
+  stroke: var(--border);
+}
+.howto-ink {
+  fill: #334155;
+}
+.howto-faint {
+  fill: #cbd5e1;
+}
+.howto-head {
+  fill: #c7d2fe;
+}
+.howto-hi {
+  fill: #dc2626;
+}
+.howto-accent {
+  fill: var(--primary);
+}
+.howto-frame {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2.5;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+}
+.howto-crop {
+  transform-box: view-box;
+  transform-origin: 12px 17px;
+  animation: howto-crop 6s ease-in-out infinite;
+}
+.howto-out {
+  animation: howto-fade 6s ease-in-out infinite;
+}
+.howto-done {
+  opacity: 0;
+  animation: howto-done 6s ease-in-out infinite;
+}
+.howto-done circle {
+  fill: var(--success);
+}
+.howto-done path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* Full screenshot → frame shrinks onto the table → the rest fades → tick. */
+@keyframes howto-crop {
+  0%,
+  18% {
+    transform: none;
+  }
+  45%,
+  88% {
+    transform: translate(3px, 47px) scale(0.952, 0.551);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes howto-fade {
+  0%,
+  35% {
+    opacity: 1;
+  }
+  52%,
+  88% {
+    opacity: 0.12;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes howto-done {
+  0%,
+  52% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60%,
+  86% {
+    opacity: 1;
+    transform: none;
+  }
+  94%,
+  100% {
+    opacity: 0;
+  }
+}
+.howto-done {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: reduce) {
+  .howto-crop,
+  .howto-out,
+  .howto-done {
+    animation: none;
+  }
+  .howto-crop {
+    transform: translate(3px, 47px) scale(0.952, 0.551);
+  }
+  .howto-out {
+    opacity: 0.12;
+  }
+  .howto-done {
+    opacity: 1;
+  }
+}
+.paste-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.paste-box textarea {
+  min-height: 140px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+}
