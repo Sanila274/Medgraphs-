@@ -1,24 +1,12 @@
-import { useMemo, useState } from 'react';
-import type { CholesterolReading } from '../store/types';
 import { useI18n, type TKey } from '../i18n';
 import { HBA1C_BANDS, SPO2_BANDS, TEMP_BANDS, lipidBands, type Band, type LipidKey } from '../reference/ranges';
-import { a1cToIfcc, round } from '../utils';
 import { useMetrics } from './metrics';
 import { useChartPalette } from './theme';
 import { BandList, SingleVitalPage } from './VitalPages';
 import { SourceList } from './Reference';
-import { ReferenceBasis } from './Basis';
-import { Segmented } from './UI';
-import { IconFlask, IconSmile, IconThermometer, IconWind } from './Icons';
+import { ReferenceBasis, useRefProfile } from './Basis';
+import { IconSmile, IconThermometer, IconWind } from './Icons';
 import { MOOD_FACES, symptomLabel } from './ReadingModal';
-
-/** Keeps only the part of each band near the data, so the chart is not stretched down to 0. */
-const clipBands = (bands: Band[], values: number[]): Band[] => {
-  if (!values.length) return bands;
-  const lo = Math.min(...values) * 0.75;
-  const hi = Math.max(...values) * 1.25;
-  return bands.map((b) => ({ ...b, from: Math.max(b.from, lo), to: Math.min(b.to, hi) })).filter((b) => b.from < b.to);
-};
 
 const scaleBands = (bands: Band[], f: (v: number) => number): Band[] => bands.map((b) => ({ ...b, from: f(b.from), to: f(b.to) }));
 
@@ -112,27 +100,36 @@ export function TemperaturePage() {
 }
 
 // ---------------------------------------------------------------------------
-// Lab results: cholesterol and HbA1c
+// Reference cards for cholesterol and HbA1c (used on the Reference ranges page)
 // ---------------------------------------------------------------------------
 
-const LIPIDS: LipidKey[] = ['ldl', 'total', 'hdl', 'triglycerides'];
+const LIPIDS: [LipidKey, string][] = [
+  ['ldl', 'ldl'],
+  ['total', 'chol'],
+  ['hdl', 'hdl'],
+  ['triglycerides', 'tg'],
+];
 const LIPID_LABEL: Record<LipidKey, TKey> = { total: 'lab.total', ldl: 'lab.ldl', hdl: 'lab.hdl', triglycerides: 'lab.tg' };
 
 export function LipidReferenceCard({ title }: { title?: string }) {
   const { t } = useI18n();
   const m = useMetrics();
+  const profile = useRefProfile();
   return (
     <div className="card">
       <div className="card-head">
         <h2>{title ?? t('common.yourReference')}</h2>
         <span className="pill">NCEP ATP III</span>
       </div>
-      {LIPIDS.map((k) => (
-        <div key={k}>
-          <h3 style={{ margin: '10px 0 4px' }}>{t(LIPID_LABEL[k])}</h3>
-          <BandList bands={lipidBands(k, m.profile.sex)} unit={m.gLabel} dp={m.lDp} factor={(v) => m.showL(v, k === 'triglycerides')} minus={m.lDp ? 0.01 : 1} />
-        </div>
-      ))}
+      {LIPIDS.map(([k, id]) => {
+        const lu = m.labUnit(id);
+        return (
+          <div key={k}>
+            <h3 style={{ margin: '10px 0 4px' }}>{t(LIPID_LABEL[k])}</h3>
+            <BandList bands={lipidBands(k, profile.sex)} unit={lu.unit} dp={lu.dp} factor={lu.show} minus={Math.pow(10, -lu.dp)} />
+          </div>
+        );
+      })}
       <p className="faint">{t('ref.lipid.note')}</p>
       <p className="faint" style={{ marginBottom: 0 }}>
         {t('common.referenceOnly')}
@@ -159,85 +156,6 @@ export function A1cReferenceCard({ title }: { title?: string }) {
       <ReferenceBasis kind="a1c" />
       <SourceList ids={['ada']} />
     </div>
-  );
-}
-
-export function LabsPage() {
-  const { t } = useI18n();
-  const m = useMetrics();
-  const p = useChartPalette();
-  const [test, setTest] = useState<'lipids' | 'a1c'>(() => (m.a1c.length && !m.chol.length ? 'a1c' : 'lipids'));
-  const [lipid, setLipid] = useState<LipidKey>('ldl');
-  const switcher = (
-    <div className="row">
-      <Segmented
-        value={test}
-        onChange={setTest}
-        options={[
-          { value: 'lipids', label: t('vital.cholesterol') },
-          { value: 'a1c', label: t('vital.hba1c') },
-        ]}
-      />
-    </div>
-  );
-  const tg = lipid === 'triglycerides';
-  const lipidPoints = useMemo(
-    () =>
-      m.chol
-        .filter((r: CholesterolReading) => r[lipid] != null)
-        .map((r) => ({ id: r.id, takenAt: r.takenAt, v: m.showL(r[lipid]!, tg), c: m.classifyLipid(lipid, r[lipid]!), reading: r })),
-    [m, lipid, tg],
-  );
-
-  if (test === 'a1c')
-    return (
-      <SingleVitalPage
-        title={t('nav.labs')}
-        kind="hba1c"
-        icon={<IconFlask size={26} />}
-        color={p.a1c}
-        unit="%"
-        dp={1}
-        before={switcher}
-        points={m.a1c.map((x) => ({ id: x.id, takenAt: x.takenAt, v: x.percent, c: m.classifyA1c(x.percent), reading: x }))}
-        defaultRange="all"
-        bands={clipBands(HBA1C_BANDS, m.a1c.map((x) => x.percent))}
-        extraHeader="mmol/mol"
-        extraCell={(pt) => String(round(a1cToIfcc(pt.v), 0))}
-        reference={<A1cReferenceCard />}
-      />
-    );
-
-  return (
-    <SingleVitalPage
-      title={t('nav.labs')}
-      kind="cholesterol"
-      icon={<IconFlask size={26} />}
-      color={p.lipid}
-      unit={m.gLabel}
-      dp={m.lDp}
-      before={switcher}
-      points={lipidPoints}
-      defaultRange="all"
-      bands={clipBands(scaleBands(lipidBands(lipid, m.profile.sex), (v) => m.showL(v, tg)), lipidPoints.map((x) => x.v))}
-      filters={
-        <select className="input" style={{ width: 'auto', padding: '6px 10px' }} aria-label={t('lab.which')} value={lipid} onChange={(e) => setLipid(e.target.value as LipidKey)}>
-          {LIPIDS.map((k) => (
-            <option key={k} value={k}>
-              {t(LIPID_LABEL[k])}
-            </option>
-          ))}
-        </select>
-      }
-      extraHeader={t('lab.panel')}
-      extraCell={(pt) => {
-        const r = pt.reading;
-        if (r?.kind !== 'cholesterol') return '–';
-        const f = (v: number | undefined, isTg = false) => (v != null ? String(round(m.showL(v, isTg), m.lDp)) : '–');
-        return `${f(r.total)} / ${f(r.ldl)} / ${f(r.hdl)} / ${f(r.triglycerides, true)}`;
-      }}
-      reference={<LipidReferenceCard />}
-    />
   );
 }
 

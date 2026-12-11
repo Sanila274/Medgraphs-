@@ -7,7 +7,7 @@
 // different methods, so the range printed on the person's own report comes
 // first: when one is entered, it is used instead of the built-in range.
 
-import type { Classification, Band } from './ranges';
+import { HBA1C_BANDS, lipidBands, type Classification, type Band, type LipidKey } from './ranges';
 
 export type LabCategory =
   | 'cbc'
@@ -84,8 +84,8 @@ export interface LabRef {
   src: string;
 }
 
-/** Tests that already have their own section are saved there. */
-export type LabRoute = 'bs:fasting' | 'bs:random' | 'hba1c' | 'chol:total' | 'chol:ldl' | 'chol:hdl' | 'chol:triglycerides';
+/** Tests that already have their own section are saved there (blood glucose → Blood sugar). */
+export type LabRoute = 'bs:fasting' | 'bs:random';
 
 export interface LabTest {
   id: string;
@@ -170,7 +170,7 @@ const DEFS: Def[] = [
   // ---- Diabetes ----------------------------------------------------------------
   ['glu_f', 'diabetes', 'mg/dL', [{ u: 'mmol/L', f: 18.016 }], 0, r(70, 99, 'ada'), 'Fasting glucose|空腹血糖|Glucosa en ayunas|Glicemia a digiuno|Glycémie à jeun|Nüchternglukose|Glicemia de jejum|空腹時血糖|फास्टिंग ग्लूकोज|سكر صائم', 'FBS|FBG|FPG|Fasting blood sugar|Fasting plasma glucose|Glucose fasting|Glucose, fasting|空腹血糖|空腹時血糖|Glucosa basal|Glicemia basale|Nüchtern-Glukose|Glicose em jejum|फास्टिंग शुगर|سكر الصيام', { route: 'bs:fasting' }],
   ['glu_r', 'diabetes', 'mg/dL', [{ u: 'mmol/L', f: 18.016 }], 0, undefined, 'Glucose (random)|随机血糖|Glucosa (al azar)|Glicemia (casuale)|Glycémie (aléatoire)|Glukose (zufällig)|Glicemia (casual)|随時血糖|रैंडम ग्लूकोज|سكر عشوائي', 'RBS|RBG|Random blood sugar|Glucose random|Glucose|Blood glucose|Blood sugar|血糖|葡萄糖|Glucosa|Glicemia|Glycémie|Glucose|Glukose|Glicose|血糖値|ग्लूकोज|الجلوكوز|سكر الدم', { route: 'bs:random' }],
-  ['hba1c', 'diabetes', '%', [{ u: 'mmol/mol', f: 0 }], 1, undefined, 'HbA1c|糖化血红蛋白|HbA1c|HbA1c|HbA1c|HbA1c|HbA1c|HbA1c|एचबीए1सी|الهيموغلوبين السكري', 'HbA1c|A1c|HbA1C|Glycated haemoglobin|Glycosylated hemoglobin|Glycated hemoglobin|Hemoglobin A1c|糖化血红蛋白|糖化血色素|ヘモグロビンA1c|Hemoglobina glicada|Emoglobina glicata|Hémoglobine glyquée|Glykohämoglobin|Hemoglobina glicada|الهيموجلوبين السكري', { route: 'hba1c' }],
+  ['hba1c', 'diabetes', '%', [{ u: 'mmol/mol', f: 0 }], 1, r(undefined, 5.6, 'ada'), 'HbA1c|糖化血红蛋白|HbA1c|HbA1c|HbA1c|HbA1c|HbA1c|HbA1c|एचबीए1सी|الهيموغلوبين السكري', 'HbA1c|A1c|HbA1C|Glycated haemoglobin|Glycosylated hemoglobin|Glycated hemoglobin|Hemoglobin A1c|糖化血红蛋白|糖化血色素|ヘモグロビンA1c|Hemoglobina glicada|Emoglobina glicata|Hémoglobine glyquée|Glykohämoglobin|Hemoglobina glicada|الهيموجلوبين السكري'],
   ['insulin', 'diabetes', 'µU/mL', [{ u: 'pmol/L', f: 1 / 6 }, { u: 'mU/L', f: 1 }], 1, r(undefined, 20), 'Insulin (fasting)|胰岛素(空腹)|Insulina (en ayunas)|Insulina (a digiuno)|Insuline (à jeun)|Insulin (nüchtern)|Insulina (jejum)|インスリン(空腹時)|इंसुलिन (उपवास)|الأنسولين (صائم)', 'Insulin|Fasting insulin|胰岛素|インスリン|Insulina|Insuline|इंसुलिन|الأنسولين'],
   ['cpep', 'diabetes', 'ng/mL', [{ u: 'nmol/L', f: 3.02 }, { u: 'pmol/L', f: 0.00302 }], 2, undefined, 'C-peptide|C肽|Péptido C|Peptide C|Peptide C|C-Peptid|Peptídeo C|Cペプチド|सी-पेप्टाइड|الببتيد سي', 'C-peptide|C peptide|C肽|Cペプチド|C-Peptid'],
 
@@ -209,10 +209,10 @@ const DEFS: Def[] = [
   ['lip', 'pancreas', 'U/L', [], 0, r(10, 140), 'Lipase|脂肪酶|Lipasa|Lipasi|Lipase|Lipase|Lipase|リパーゼ|लाइपेज|الليباز', 'Lipase|LPS|脂肪酶|リパーゼ|Lipasa|Lipasi|लाइपेज|ليباز'],
 
   // ---- Lipids (saved in the Lab results section) ---------------------------------
-  ['chol', 'lipids', 'mg/dL', [{ u: 'mmol/L', f: 38.67 }], 0, undefined, 'Total cholesterol|总胆固醇|Colesterol total|Colesterolo totale|Cholestérol total|Gesamtcholesterin|Colesterol total|総コレステロール|कुल कोलेस्ट्रॉल|الكوليسترول الكلي', 'Total cholesterol|Cholesterol total|Cholesterol|S. Cholesterol|TC|T-CHO|CHOL|总胆固醇|胆固醇|総コレステロール|Colesterol|Colesterolo|Cholestérol|Cholesterin|कोलेस्ट्रॉल|الكوليسترول', { route: 'chol:total' }],
-  ['ldl', 'lipids', 'mg/dL', [{ u: 'mmol/L', f: 38.67 }], 0, undefined, 'LDL cholesterol|低密度脂蛋白胆固醇|Colesterol LDL|Colesterolo LDL|Cholestérol LDL|LDL-Cholesterin|Colesterol LDL|LDLコレステロール|एलडीएल कोलेस्ट्रॉल|كوليسترول LDL', 'LDL|LDL-C|LDL cholesterol|LDL Direct|LDL-Cholesterol|低密度脂蛋白|LDL-コレステロール|LDLコレステロール|Colesterol LDL|एलडीएल', { route: 'chol:ldl' }],
-  ['hdl', 'lipids', 'mg/dL', [{ u: 'mmol/L', f: 38.67 }], 0, undefined, 'HDL cholesterol|高密度脂蛋白胆固醇|Colesterol HDL|Colesterolo HDL|Cholestérol HDL|HDL-Cholesterin|Colesterol HDL|HDLコレステロール|एचडीएल कोलेस्ट्रॉल|كوليسترول HDL', 'HDL|HDL-C|HDL cholesterol|HDL-Cholesterol|高密度脂蛋白|HDL-コレステロール|HDLコレステロール|Colesterol HDL|एचडीएल', { route: 'chol:hdl' }],
-  ['tg', 'lipids', 'mg/dL', [{ u: 'mmol/L', f: 88.57 }], 0, undefined, 'Triglycerides|甘油三酯|Triglicéridos|Trigliceridi|Triglycérides|Triglyzeride|Triglicerídeos|中性脂肪|ट्राइग्लिसराइड्स|الدهون الثلاثية', 'Triglycerides|Triglyceride|TG|TRIG|S. Triglycerides|甘油三酯|中性脂肪|トリグリセリド|Triglicéridos|Trigliceridi|Triglycérides|Triglyceride|Triglyzeride|Triglicerídeos|ट्राइग्लिसराइड|الدهون الثلاثية|الشحوم الثلاثية', { route: 'chol:triglycerides' }],
+  ['chol', 'lipids', 'mg/dL', [{ u: 'mmol/L', f: 38.67 }], 0, r(undefined, 199, 'ncep_atp3'), 'Total cholesterol|总胆固醇|Colesterol total|Colesterolo totale|Cholestérol total|Gesamtcholesterin|Colesterol total|総コレステロール|कुल कोलेस्ट्रॉल|الكوليسترول الكلي', 'Total cholesterol|Cholesterol total|Cholesterol|S. Cholesterol|TC|T-CHO|CHOL|总胆固醇|胆固醇|総コレステロール|Colesterol|Colesterolo|Cholestérol|Cholesterin|कोलेस्ट्रॉल|الكوليسترول'],
+  ['ldl', 'lipids', 'mg/dL', [{ u: 'mmol/L', f: 38.67 }], 0, r(undefined, 129, 'ncep_atp3'), 'LDL cholesterol|低密度脂蛋白胆固醇|Colesterol LDL|Colesterolo LDL|Cholestérol LDL|LDL-Cholesterin|Colesterol LDL|LDLコレステロール|एलडीएल कोलेस्ट्रॉल|كوليسترول LDL', 'LDL|LDL-C|LDL cholesterol|LDL Direct|LDL-Cholesterol|低密度脂蛋白|LDL-コレステロール|LDLコレステロール|Colesterol LDL|एलडीएल'],
+  ['hdl', 'lipids', 'mg/dL', [{ u: 'mmol/L', f: 38.67 }], 0, rs([50, undefined], [40, undefined], 'ncep_atp3'), 'HDL cholesterol|高密度脂蛋白胆固醇|Colesterol HDL|Colesterolo HDL|Cholestérol HDL|HDL-Cholesterin|Colesterol HDL|HDLコレステロール|एचडीएल कोलेस्ट्रॉल|كوليسترول HDL', 'HDL|HDL-C|HDL cholesterol|HDL-Cholesterol|高密度脂蛋白|HDL-コレステロール|HDLコレステロール|Colesterol HDL|एचडीएल'],
+  ['tg', 'lipids', 'mg/dL', [{ u: 'mmol/L', f: 88.57 }], 0, r(undefined, 149, 'ncep_atp3'), 'Triglycerides|甘油三酯|Triglicéridos|Trigliceridi|Triglycérides|Triglyzeride|Triglicerídeos|中性脂肪|ट्राइग्लिसराइड्स|الدهون الثلاثية', 'Triglycerides|Triglyceride|TG|TRIG|S. Triglycerides|甘油三酯|中性脂肪|トリグリセリド|Triglicéridos|Trigliceridi|Triglycérides|Triglyceride|Triglyzeride|Triglicerídeos|ट्राइग्लिसराइड|الدهون الثلاثية|الشحوم الثلاثية'],
   ['vldl', 'lipids', 'mg/dL', [{ u: 'mmol/L', f: 38.67 }], 0, undefined, 'VLDL cholesterol|极低密度脂蛋白|Colesterol VLDL|Colesterolo VLDL|Cholestérol VLDL|VLDL-Cholesterin|Colesterol VLDL|VLDLコレステロール|वीएलडीएल|كوليسترول VLDL', 'VLDL|VLDL-C|VLDL cholesterol|极低密度脂蛋白'],
   ['nonhdl', 'lipids', 'mg/dL', [{ u: 'mmol/L', f: 38.67 }], 0, undefined, 'Non-HDL cholesterol|非高密度脂蛋白胆固醇|Colesterol no HDL|Colesterolo non-HDL|Cholestérol non-HDL|Non-HDL-Cholesterin|Colesterol não-HDL|non-HDLコレステロール|नॉन-एचडीएल|كوليسترول غير HDL', 'Non-HDL|Non HDL cholesterol|non-HDL-C|非高密度脂蛋白'],
 
@@ -405,6 +405,25 @@ export function labBands(lim: { lo?: number; hi?: number }): Band[] {
   out.push({ from: lo, to: hi, level: 'normal', labelKey: 'labs.inRange' });
   if (lim.hi != null) out.push({ from: hi, to: Infinity, level: 'high', labelKey: 'labs.high' });
   return out;
+}
+
+/** Lipid tests graded by NCEP ATP III, and HbA1c by ADA, instead of a plain low/high range. */
+const LIPID_KEY: Record<string, LipidKey> = { chol: 'total', ldl: 'ldl', hdl: 'hdl', tg: 'triglycerides' };
+export const GRADED_TESTS = ['hba1c', 'chol', 'ldl', 'hdl', 'tg', 'egfr'];
+
+/** Graded bands for tests that have them (default unit), else undefined. */
+export function gradedBands(testId: string, sex: string): Band[] | undefined {
+  if (testId === 'hba1c') return HBA1C_BANDS;
+  if (testId === 'egfr') return EGFR_BANDS;
+  const k = LIPID_KEY[testId];
+  return k ? lipidBands(k, sex) : undefined;
+}
+
+export function classifyGraded(testId: string, v: number, sex: string): Classification | undefined {
+  const bands = gradedBands(testId, sex);
+  if (!bands) return undefined;
+  const b = bands.find((x) => v >= x.from && v < x.to) ?? (v < bands[0].from ? bands[0] : bands.at(-1)!);
+  return { level: b.level, labelKey: b.labelKey };
 }
 
 /** eGFR stages (KDIGO G1–G5), mL/min/1.73m². */

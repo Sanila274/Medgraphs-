@@ -40,7 +40,7 @@ describe('lab catalog', () => {
     expect(searchLabs('hemoglobina', 'es')[0].id).toBe('hb');
   });
 
-  it('saves routed tests in their own sections', () => {
+  it('keeps cholesterol and HbA1c in Lab tests and only glucose in Blood sugar', () => {
     const rs = entriesToReadings(
       [
         { testId: 'hba1c', value: 6.1 },
@@ -52,9 +52,10 @@ describe('lab catalog', () => {
       '2026-01-01T09:00:00.000Z',
       'scan',
     );
-    expect(rs.map((r) => r.kind).sort()).toEqual(['bloodSugar', 'cholesterol', 'hba1c', 'lab']);
-    const chol = rs.find((r) => r.kind === 'cholesterol');
-    expect(chol).toMatchObject({ ldl: 130, hdl: 45 });
+    expect(rs.map((r) => r.kind).sort()).toEqual(['bloodSugar', 'lab', 'lab', 'lab', 'lab']);
+    const labs = rs.filter((r) => r.kind === 'lab');
+    expect(labs.map((r) => r.test)).toEqual(['hba1c', 'ldl', 'hdl', 'tsh']);
+    expect(labs[1]).toMatchObject({ value: 130 });
   });
 });
 

@@ -25,11 +25,6 @@ export const METRIC_LABEL: Record<BaseMetric, TKey> = {
   bmi: 'vital.bmi',
   spo2: 'vital.spo2',
   temp: 'vital.temperature',
-  chol: 'lab.total',
-  ldl: 'lab.ldl',
-  hdl: 'lab.hdl',
-  tg: 'lab.tg',
-  a1c: 'vital.hba1c',
   mood: 'an.m.mood',
   severity: 'an.m.severity',
   symptomCount: 'an.m.symptomCount',
@@ -46,11 +41,6 @@ const baseColor = (k: BaseMetric, p: ChartPalette) => ({
     bs: p.bs,
     weight: p.weight,
     bmi: p.bmi,
-    chol: p.lipid,
-    ldl: p.lipid,
-    hdl: p.lipid,
-    tg: p.lipid,
-    a1c: p.a1c,
     mood: p.mood,
     severity: p.mood,
     symptomCount: p.mood,
@@ -87,7 +77,8 @@ const metricDp = (k: MetricKey, mgdl: boolean, opts: MetricOptions) => {
   if (isSymMetric(k)) return 0;
   const test = labMetricTest(k);
   if (test) return test.qual ? 1 : test.titer ? 0 : labDp(test, labMetricUnit(k, opts));
-  return ['sys', 'dia', 'hr', 'pulse', 'spo2', 'mood', 'severity', 'symptomCount'].includes(k) ? 0 : ['tg', 'chol', 'ldl', 'hdl'].includes(k) && mgdl ? 0 : ['tg', 'chol', 'ldl', 'hdl'].includes(k) ? 2 : 1;
+  void mgdl;
+  return ['sys', 'dia', 'hr', 'pulse', 'spo2', 'mood', 'severity', 'symptomCount'].includes(k) ? 0 : 1;
 };
 
 type Window = '30d' | '90d' | '1y' | 'all' | 'custom';
@@ -141,8 +132,8 @@ function MetricPicker({ selected, onToggle, onClear, counts }: { selected: Metri
     const custom = [...new Set(user.readings.flatMap((r) => (r.kind === 'mood' ? r.symptoms : [])))].filter((s) => !(SYMPTOMS as readonly string[]).includes(s));
     return [
       { id: 'vitals', title: t('an.group.vitals'), keys: ['sys', 'dia', 'hr', 'pulse', 'spo2', 'temp', 'weight', 'bmi'] },
-      { id: 'diabetes', title: t('labs.cat.diabetes'), keys: ['bs', 'a1c', ...labsIn('diabetes')] },
-      { id: 'lipids', title: t('labs.cat.lipids'), keys: ['chol', 'ldl', 'hdl', 'tg', ...labsIn('lipids')] },
+      { id: 'diabetes', title: t('labs.cat.diabetes'), keys: ['bs', ...labsIn('diabetes')] },
+      { id: 'lipids', title: t('labs.cat.lipids'), keys: labsIn('lipids') },
       { id: 'mood', title: t('vital.mood'), keys: ['mood', 'severity', 'symptomCount', ...[...SYMPTOMS, ...custom].map((s) => `sym:${s}` as MetricKey)] },
       ...LAB_CATEGORIES.filter((c) => c !== 'diabetes' && c !== 'lipids').map((c) => ({ id: c, title: t(`labs.cat.${c}` as TKey), keys: labsIn(c) })),
     ];

@@ -344,14 +344,14 @@ export function BloodPressurePage() {
   );
 }
 
-export function BpReferenceCard({ age }: { age: number }) {
+export function BpReferenceCard({ age, title }: { age: number; title?: string }) {
   const { t } = useI18n();
   const adult = bpUsesAdultThresholds(age);
   return (
     <div className="card">
       <div className="card-head">
-        <h2>{t('common.yourReference')}</h2>
-        <span className="pill">AHA/ACC</span>
+        <h2>{title ?? t('common.yourReference')}</h2>
+        <span className="pill">{adult ? 'AHA/ACC' : 'AAP'}</span>
       </div>
       {adult ? (
         <>

@@ -5,19 +5,16 @@ import { bmiScheme, classifyBMI } from '../reference/ranges';
 import type { GlucoseContext, NewReading, PulseRhythm, PulseSite, Reading, TempSite, VitalKind } from '../store/types';
 import { useI18n, type TKey } from '../i18n';
 import {
-  a1cToIfcc,
   bmiFrom,
   cmToFtIn,
   fromLocalInput,
   ftInToCm,
   kgTo,
-  lipidTo,
   mgdlTo,
   round,
   tempTo,
   toCelsius,
   toKg,
-  toLipidMgdl,
   toLocalInput,
   toMgdl,
 } from '../utils';
@@ -52,25 +49,45 @@ const TITLE: Record<VitalKind, TKey> = {
   bloodSugar: 'vital.bloodSugar',
   spo2: 'vital.spo2',
   temperature: 'vital.temperature',
-  cholesterol: 'vital.cholesterol',
-  hba1c: 'vital.hba1c',
   mood: 'vital.mood',
   lab: 'nav.labTests',
 };
 
-export function ReadingModal(props: { kind: VitalKind; existing?: Reading; past?: boolean; onClose: () => void }) {
-  if (props.kind === 'lab') return <LabEntryModal existing={props.existing?.kind === 'lab' ? props.existing : undefined} past={props.past} onClose={props.onClose} />;
+export interface ReadingModalProps {
+  kind: VitalKind;
+  existing?: Reading;
+  past?: boolean;
+  /** Date to start with (ISO), e.g. from a Past records note. */
+  defaultWhen?: string;
+  defaultNote?: string;
+  onClose: () => void;
+  /** Called after a new reading is saved. */
+  onSaved?: () => void;
+}
+
+export function ReadingModal(props: ReadingModalProps) {
+  if (props.kind === 'lab')
+    return (
+      <LabEntryModal
+        existing={props.existing?.kind === 'lab' ? props.existing : undefined}
+        past={props.past}
+        defaultWhen={props.defaultWhen}
+        defaultNote={props.defaultNote}
+        onClose={props.onClose}
+        onSaved={props.onSaved}
+      />
+    );
   return <VitalReadingModal {...props} />;
 }
 
-function VitalReadingModal({ kind, existing, past, onClose }: { kind: VitalKind; existing?: Reading; past?: boolean; onClose: () => void }) {
+function VitalReadingModal({ kind, existing, past, defaultWhen, defaultNote, onClose, onSaved }: ReadingModalProps) {
   const { t } = useI18n();
   const { settings, addReading, updateReading, updateProfile } = useApp();
   const { profile } = useUser();
   const [heightCm, setHeightCm] = useState('');
-  const [when, setWhen] = useState(toLocalInput(existing?.takenAt ?? (past ? new Date(Date.now() - 86400000) : new Date())));
+  const [when, setWhen] = useState(toLocalInput(existing?.takenAt ?? defaultWhen ?? (past ? new Date(Date.now() - 86400000) : new Date())));
   const another = useRef(false);
-  const [note, setNote] = useState(existing?.note ?? '');
+  const [note, setNote] = useState(existing?.note ?? defaultNote ?? '');
 
   const [v1, setV1] = useState(() => {
     if (!existing) return '';
@@ -85,26 +102,15 @@ function VitalReadingModal({ kind, existing, past, onClose }: { kind: VitalKind;
       case 'bloodSugar':
         return String(round(mgdlTo(existing.mgdl, settings.glucoseUnit), settings.glucoseUnit === 'mgdl' ? 0 : 1));
       case 'spo2':
-      case 'hba1c':
         return String(existing.percent);
       case 'temperature':
         return String(round(tempTo(existing.celsius, settings.tempUnit), 1));
-      case 'cholesterol':
       case 'mood':
       case 'lab':
         return '';
     }
   });
-  const lu = settings.glucoseUnit;
-  const lipid = (v: number | undefined, tg = false) => (v != null ? String(round(lipidTo(v, lu, tg), lu === 'mgdl' ? 0 : 2)) : '');
   const ex = existing;
-  const [chol, setChol] = useState({
-    total: ex?.kind === 'cholesterol' ? lipid(ex.total) : '',
-    ldl: ex?.kind === 'cholesterol' ? lipid(ex.ldl) : '',
-    hdl: ex?.kind === 'cholesterol' ? lipid(ex.hdl) : '',
-    tg: ex?.kind === 'cholesterol' ? lipid(ex.triglycerides, true) : '',
-  });
-  const [fasting, setFasting] = useState(ex?.kind === 'cholesterol' ? !!ex.fasting : true);
   const [tSite, setTSite] = useState<TempSite>(ex?.kind === 'temperature' && ex.site ? ex.site : 'oral');
   const [mood, setMood] = useState(ex?.kind === 'mood' ? ex.mood : 0);
   const [symptoms, setSymptoms] = useState<string[]>(ex?.kind === 'mood' ? ex.symptoms : []);
@@ -119,16 +125,13 @@ function VitalReadingModal({ kind, existing, past, onClose }: { kind: VitalKind;
   const [ctx, setCtx] = useState<GlucoseContext>(existing?.kind === 'bloodSugar' ? existing.context : 'fasting');
 
   const n1 = Number(v1);
-  const lipidN = (s: string, tg = false) => (Number(s) > 0 ? round(toLipidMgdl(Number(s), lu, tg), 1) : undefined);
   const valid =
-    kind === 'cholesterol'
-      ? [chol.total, chol.ldl, chol.hdl, chol.tg].some((x) => Number(x) > 0)
-      : kind === 'mood'
-        ? mood > 0
-        : v1 !== '' &&
-          n1 > 0 &&
-          (kind !== 'spo2' || n1 <= 100) &&
-          (kind !== 'bloodPressure' || (dia !== '' && Number(dia) > 0 && Number(dia) < n1));
+    kind === 'mood'
+      ? mood > 0
+      : v1 !== '' &&
+        n1 > 0 &&
+        (kind !== 'spo2' || n1 <= 100) &&
+        (kind !== 'bloodPressure' || (dia !== '' && Number(dia) > 0 && Number(dia) < n1));
 
   const save = (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,12 +161,6 @@ function VitalReadingModal({ kind, existing, past, onClose }: { kind: VitalKind;
       case 'temperature':
         r = { ...base, kind, celsius: round(toCelsius(n1, settings.tempUnit), 2), site: tSite };
         break;
-      case 'hba1c':
-        r = { ...base, kind, percent: round(n1, 1) };
-        break;
-      case 'cholesterol':
-        r = { ...base, kind, total: lipidN(chol.total), ldl: lipidN(chol.ldl), hdl: lipidN(chol.hdl), triglycerides: lipidN(chol.tg, true), fasting };
-        break;
       case 'mood':
         r = { ...base, kind, mood, symptoms, severity: severity !== '' ? Number(severity) : undefined };
         break;
@@ -177,6 +174,7 @@ function VitalReadingModal({ kind, existing, past, onClose }: { kind: VitalKind;
       if (kind === 'bloodPressure' && pulse && alsoHr) addReading({ kind: 'heartRate', bpm: Math.round(Number(pulse)), takenAt, note: base.note });
       if (kind === 'bloodPressure' && pulse && alsoPulse)
         addReading({ kind: 'pulse', bpm: Math.round(Number(pulse)), site: 'bpMonitor', takenAt, note: base.note });
+      onSaved?.();
     }
     toast(t('settings.saved'));
     if (another.current) {
@@ -185,7 +183,6 @@ function VitalReadingModal({ kind, existing, past, onClose }: { kind: VitalKind;
       setDia('');
       setPulse('');
       setRhythm('');
-      setChol({ total: '', ldl: '', hdl: '', tg: '' });
       setMood(0);
       setSymptoms([]);
       setSeverity('');
@@ -203,31 +200,13 @@ function VitalReadingModal({ kind, existing, past, onClose }: { kind: VitalKind;
         ? 'bpm'
         : kind === 'bloodPressure'
           ? 'mmHg'
-          : kind === 'spo2' || kind === 'hba1c'
+          : kind === 'spo2'
             ? '%'
             : kind === 'temperature'
               ? settings.tempUnit === 'c' ? '°C' : '°F'
               : settings.glucoseUnit === 'mgdl'
                 ? 'mg/dL'
                 : 'mmol/L';
-  const lipidField = (k: keyof typeof chol, label: string) => (
-    <div className="field">
-      <label htmlFor={`r-${k}`}>{label}</label>
-      <div className="input-unit">
-        <input
-          id={`r-${k}`}
-          className="input"
-          type="number"
-          inputMode="decimal"
-          step="any"
-          min={0}
-          value={chol[k]}
-          onChange={(e) => setChol((c) => ({ ...c, [k]: e.target.value }))}
-        />
-        <span>{unit}</span>
-      </div>
-    </div>
-  );
   const toggleSym = (s: string) => setSymptoms((l) => (l.includes(s) ? l.filter((x) => x !== s) : [...l, s]));
 
   return (
@@ -282,18 +261,6 @@ function VitalReadingModal({ kind, existing, past, onClose }: { kind: VitalKind;
                 {t('pulse.alsoPulse')}
               </label>
             )}
-          </div>
-        ) : kind === 'cholesterol' ? (
-          <div className="form-grid">
-            {lipidField('total', t('lab.total'))}
-            {lipidField('ldl', t('lab.ldl'))}
-            {lipidField('hdl', t('lab.hdl'))}
-            {lipidField('tg', t('lab.tg'))}
-            <span className="hint full faint">{t('lab.anyField')}</span>
-            <label className="check full">
-              <input type="checkbox" checked={fasting} onChange={(e) => setFasting(e.target.checked)} />
-              {t('lab.fasting')}
-            </label>
           </div>
         ) : kind === 'mood' ? (
           <>
@@ -387,13 +354,6 @@ function VitalReadingModal({ kind, existing, past, onClose }: { kind: VitalKind;
         {kind === 'weight' && <BmiPreview kg={n1 > 0 ? toKg(n1, settings.weightUnit) : null} heightCm={profile.heightCm ?? (Number(heightCm) > 0 ? Number(heightCm) : undefined)} age={profile.age} ethnicity={profile.ethnicity} />}
         {kind === 'weight' && !profile.heightCm && (
           <HeightInput unit={settings.heightUnit} value={heightCm} onChange={setHeightCm} />
-        )}
-        {kind === 'hba1c' && n1 > 0 && (
-          <div className="bmi-preview">
-            <span className="k">IFCC</span>
-            <b>{round(a1cToIfcc(n1), 0)}</b>
-            <span className="faint">mmol/mol</span>
-          </div>
         )}
         {kind === 'temperature' && (
           <div className="field">

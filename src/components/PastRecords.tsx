@@ -1,17 +1,19 @@
-import { LAB_BY_ID, QUAL_OPTIONS } from '../reference/labs';
+import { LAB_BY_ID, LAB_TESTS, QUAL_OPTIONS, norm } from '../reference/labs';
+import { migrateReading } from '../store/migrate';
+import { LabEntryModal } from './LabTests';
 import { useMemo, useRef, useState } from 'react';
 import { useApp, useUser } from '../store/AppContext';
-import type { DoseLog, GlucoseContext, NewReading, PulseRhythm, PulseSite, TempSite, VitalKind } from '../store/types';
+import type { DoseLog, GlucoseContext, HealthNote, NewReading, NoteType, PulseRhythm, PulseSite, Reading, TempSite, VitalKind } from '../store/types';
 import { slotsForDay } from '../store/medication';
 import { useI18n, type TKey } from '../i18n';
 import { addDays, downloadFile, startOfDay } from '../utils';
 import { PageHead } from './VitalPages';
 import { ReadingModal, GLUCOSE_CONTEXTS, PULSE_SITES, TEMP_SITES } from './ReadingModal';
 import { MedicationModal } from './Medications';
-import { toast } from './UI';
-import { IconDownload, IconDrop, IconFlask, IconGauge, IconHeartPulse, IconInfo, IconSmile, IconTestTube, IconThermometer, IconWind, IconPill, IconPulse, IconScale, IconUpload } from './Icons';
+import { Modal, toast } from './UI';
+import { IconDownload, IconEdit, IconHeartPulse, IconInfo, IconNote, IconPill, IconPlus, IconTestTube, IconTrash, IconUpload } from './Icons';
 
-type Tab = 'readings' | 'meds' | 'doses' | 'csv';
+type Tab = 'notes' | 'doses' | 'csv';
 
 const CSV_TEMPLATE = `kind,taken_at_iso,local_time,value1,value2,value3,context,note
 bloodPressure,2025-01-15T08:30,,128,82,72,,example: value1=systolic value2=diastolic value3=pulse
@@ -21,9 +23,9 @@ bloodSugar,2025-01-15T07:00,,96,,,fasting,value1=mg/dL; context=fasting|beforeMe
 weight,2025-01-15T07:10,,74.5,,,,value1=kg
 spo2,2025-01-15T07:15,,97,,,,value1=%
 temperature,2025-01-15T07:20,,36.8,,,oral,value1=°C; context=oral|ear|forehead|armpit|other
-cholesterol,2025-01-10T08:00,,190,115,52,140,value1=total value2=LDL value3=HDL context=triglycerides (all mg/dL)
-hba1c,2025-01-10T08:00,,5.6,,,,value1=%
 mood,2025-01-15T21:00,,4,3,,headache;fatigue,value1=mood 1-5; value2=severity 0-10; context=symptoms separated by ;
+lab,2025-01-10T08:00,,5.6,,,hba1c,value1=HbA1c %
+lab,2025-01-10T08:00,,115,,,ldl,value1=LDL cholesterol mg/dL
 lab,2025-01-10T08:00,,2.1,0.4,4,tsh,value1=result in the test's default unit (or a word such as negative); value2/value3=range on the report; context=test id (see Lab tests)
 `;
 
@@ -97,10 +99,11 @@ export function parseReadingsCsv(text: string): { readings: NewReading[]; skippe
     else if (kind === 'spo2' && n1 <= 100) readings.push({ ...base, kind, percent: Math.round(n1) });
     else if (kind === 'temperature')
       readings.push({ ...base, kind, celsius: n1, site: (TEMP_SITES as string[]).includes(ctx) ? (ctx as TempSite) : undefined });
-    else if (kind === 'hba1c') readings.push({ ...base, kind, percent: n1 });
+    // Files from older versions: cholesterol and HbA1c rows become lab results.
+    else if (kind === 'hba1c') readings.push(...stripIds(migrateReading({ ...base, id: '', kind, percent: n1 })));
     else if (kind === 'cholesterol') {
       const num = (x: string) => (Number(x) > 0 ? Number(x) : undefined);
-      readings.push({ ...base, kind, total: n1, ldl: num(b), hdl: num(c), triglycerides: num(ctx) });
+      readings.push(...stripIds(migrateReading({ ...base, id: '', kind, total: n1, ldl: num(b), hdl: num(c), triglycerides: num(ctx) })));
     } else if (kind === 'mood' && n1 >= 1 && n1 <= 5)
       readings.push({
         ...base,
@@ -115,6 +118,8 @@ export function parseReadingsCsv(text: string): { readings: NewReading[]; skippe
   }
   return { readings, skipped };
 }
+
+const stripIds = (rs: Reading[]): NewReading[] => rs.map(({ id: _id, ...r }) => r as NewReading);
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -243,71 +248,311 @@ function CsvImport() {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Notes: past tests, medicines and illnesses written down as free text
+// ---------------------------------------------------------------------------
+
+const NOTE_TYPES: NoteType[] = ['test', 'medicine', 'medical', 'other'];
+
+/** Sections a note of each type can also be saved to. */
+type Target = VitalKind | 'medications';
+const TARGETS: Record<NoteType, Target[]> = {
+  test: ['lab', 'bloodPressure', 'bloodSugar', 'heartRate', 'pulse', 'weight', 'spo2', 'temperature'],
+  medicine: ['medications'],
+  medical: ['mood'],
+  other: [],
+};
+const TARGET_LABEL: Record<Target, TKey> = {
+  lab: 'nav.labTests',
+  bloodPressure: 'nav.bloodPressure',
+  bloodSugar: 'nav.bloodSugar',
+  heartRate: 'nav.heartRate',
+  pulse: 'nav.pulse',
+  weight: 'nav.weightBmi',
+  spo2: 'nav.spo2',
+  temperature: 'nav.temperature',
+  mood: 'nav.mood',
+  medications: 'nav.medications',
+};
+const TARGET_PAGE: Record<Target, string> = {
+  lab: 'labTests',
+  bloodPressure: 'bloodPressure',
+  bloodSugar: 'bloodSugar',
+  heartRate: 'heartRate',
+  pulse: 'pulse',
+  weight: 'weight',
+  spo2: 'spo2',
+  temperature: 'temperature',
+  mood: 'mood',
+  medications: 'medications',
+};
+const NOTE_ICON: Record<NoteType, React.ReactNode> = {
+  test: <IconTestTube size={16} />,
+  medicine: <IconPill size={16} />,
+  medical: <IconHeartPulse size={16} />,
+  other: <IconNote size={16} />,
+};
+
+/** A lab test whose name or abbreviation is exactly the note's title. */
+function testFromTitle(title: string): string | undefined {
+  const s = norm(title);
+  if (!s) return undefined;
+  return LAB_TESTS.find((x) => [...Object.values(x.names), ...x.aliases].some((n) => norm(n) === s))?.id;
+}
+
+/** The first number in a note ("6.4% at City Lab" → "6.4"), to start the result with. */
+const firstNumber = (text?: string) => text?.match(/\d+(?:[.,]\d+)?/)?.[0].replace(',', '.');
+
+/** Noon on the note's date, so it falls on the same day in any time zone. */
+const noteWhen = (date: string) => new Date(date.slice(0, 10) + 'T12:00').toISOString();
+
+function NoteForm({ existing, onSaved, onCancel }: { existing?: HealthNote; onSaved: (n: HealthNote, isNew: boolean) => void; onCancel?: () => void }) {
+  const { t } = useI18n();
+  const { addNote, updateNote } = useApp();
+  const [type, setType] = useState<NoteType>(existing?.type ?? 'test');
+  const [date, setDate] = useState(existing ? existing.date.slice(0, 10) : ymd(new Date()));
+  const [title, setTitle] = useState(existing?.title ?? '');
+  const [text, setText] = useState(existing?.text ?? '');
+  const valid = title.trim() !== '' && date !== '';
+
+  const save = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!valid) return;
+    const fields = { type, date: date + 'T12:00:00', title: title.trim(), text: text.trim() || undefined };
+    if (existing) {
+      const n = { ...existing, ...fields };
+      updateNote(n);
+      onSaved(n, false);
+    } else {
+      const id = addNote(fields);
+      onSaved({ ...fields, id, createdAt: new Date().toISOString() }, true);
+      setTitle('');
+      setText('');
+    }
+  };
+
+  return (
+    <form onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <div className="field">
+        <label>{t('notes.type')}</label>
+        <div className="segmented wrap">
+          {NOTE_TYPES.map((x) => (
+            <button type="button" key={x} className={type === x ? 'active' : ''} onClick={() => setType(x)} aria-pressed={type === x}>
+              {NOTE_ICON[x]} {t(`notes.type.${x}` as TKey)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="form-grid">
+        <div className="field">
+          <label htmlFor="n-date">{t('notes.date')}</label>
+          <input id="n-date" className="input" type="date" value={date} max={ymd(new Date())} onChange={(e) => setDate(e.target.value)} required />
+        </div>
+        <div className="field">
+          <label htmlFor="n-title">{t('notes.title')}</label>
+          <input id="n-title" className="input" value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} placeholder={t(`notes.ph.${type}` as TKey)} required />
+        </div>
+        <div className="field full">
+          <label htmlFor="n-text">
+            {t('notes.details')} <span className="faint">({t('common.optional')})</span>
+          </label>
+          <textarea id="n-text" className="input" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} placeholder={t(`notes.phText.${type}` as TKey)} />
+        </div>
+      </div>
+      <div className="row">
+        <button className="btn primary" type="submit" disabled={!valid}>
+          {existing ? t('common.save') : t('notes.save')}
+        </button>
+        {onCancel && (
+          <button className="btn" type="button" onClick={onCancel}>
+            {t('common.cancel')}
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** "Also save this in its own section?" */
+function AskSection({ note, onClose, onPick }: { note: HealthNote; onClose: () => void; onPick: (t: Target) => void }) {
+  const { t } = useI18n();
+  const targets = TARGETS[note.type];
+  const [target, setTarget] = useState<Target>(targets[0]);
+  return (
+    <Modal
+      title={t('notes.askTitle')}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn" type="button" onClick={onClose}>
+            {t('notes.askNo')}
+          </button>
+          <button className="btn primary" type="button" onClick={() => onPick(target)}>
+            {t('notes.askYes', { section: t(TARGET_LABEL[target]) })}
+          </button>
+        </>
+      }
+    >
+      <p style={{ marginTop: 0 }}>{t('notes.askBody', { title: note.title })}</p>
+      {targets.length > 1 && (
+        <div className="field">
+          <label htmlFor="n-target">{t('notes.whichSection')}</label>
+          <select id="n-target" className="input" value={target} onChange={(e) => setTarget(e.target.value as Target)}>
+            {targets.map((x) => (
+              <option key={x} value={x}>
+                {t(TARGET_LABEL[x])}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      <p className="faint" style={{ marginBottom: 0 }}>
+        {t('notes.askHint')}
+      </p>
+    </Modal>
+  );
+}
+
+function NotesTab() {
+  const { t, fmtDate } = useI18n();
+  const user = useUser();
+  const { deleteNote, updateNote } = useApp();
+  const [asking, setAsking] = useState<HealthNote | null>(null);
+  const [saving, setSaving] = useState<{ note: HealthNote; target: Target } | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [filter, setFilter] = useState<NoteType | 'all'>('all');
+  const notes = [...(user.notes ?? [])].sort((a, b) => +new Date(b.date) - +new Date(a.date)).filter((n) => filter === 'all' || n.type === filter);
+
+  const markSaved = (note: HealthNote, target: Target) => {
+    const latest = (user.notes ?? []).find((x) => x.id === note.id) ?? note;
+    const page = TARGET_PAGE[target];
+    if (!latest.savedTo?.includes(page)) updateNote({ ...latest, savedTo: [...(latest.savedTo ?? []), page] });
+  };
+
+  const close = () => setSaving(null);
+  const s = saving;
+  const detail = s ? [s.note.title, s.note.text].filter(Boolean).join(' · ').slice(0, 200) : '';
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+      <p className="muted" style={{ margin: 0 }}>
+        {t('notes.hint')}
+      </p>
+      <NoteForm onSaved={(n, isNew) => isNew && TARGETS[n.type].length > 0 && setAsking(n)} />
+
+      <div>
+        <div className="card-head" style={{ marginBottom: 8 }}>
+          <h3>{t('notes.yours')}</h3>
+          <select className="input" style={{ width: 'auto', padding: '6px 10px' }} aria-label={t('notes.type')} value={filter} onChange={(e) => setFilter(e.target.value as NoteType | 'all')}>
+            <option value="all">{t('notes.all')}</option>
+            {NOTE_TYPES.map((x) => (
+              <option key={x} value={x}>
+                {t(`notes.type.${x}` as TKey)}
+              </option>
+            ))}
+          </select>
+        </div>
+        {notes.length === 0 ? (
+          <p className="faint">{t('notes.none')}</p>
+        ) : (
+          <ul className="note-list">
+            {notes.map((n) =>
+              editing === n.id ? (
+                <li key={n.id} className="note-item">
+                  <NoteForm existing={n} onSaved={() => setEditing(null)} onCancel={() => setEditing(null)} />
+                </li>
+              ) : (
+                <li key={n.id} className="note-item">
+                  <span className="note-icon">{NOTE_ICON[n.type]}</span>
+                  <div className="note-body">
+                    <div className="note-head">
+                      <b>{n.title}</b>
+                      <span className="faint nowrap">{fmtDate(n.date, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                      <span className="pill">{t(`notes.type.${n.type}` as TKey)}</span>
+                    </div>
+                    {n.text && <p className="note-text">{n.text}</p>}
+                    <div className="row" style={{ gap: 6 }}>
+                      {(n.savedTo ?? []).map((pg) => (
+                        <a key={pg} className="pill ok" href={`#/${pg}`}>
+                          ✓ {t('notes.savedIn', { section: t(TARGET_LABEL[(Object.keys(TARGET_PAGE) as Target[]).find((k) => TARGET_PAGE[k] === pg) ?? 'lab']) })}
+                        </a>
+                      ))}
+                      {TARGETS[n.type].length > 0 && (
+                        <button className="btn sm ghost" onClick={() => setAsking(n)}>
+                          <IconPlus size={14} /> {t('notes.addToSection')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="actions">
+                    <button className="btn ghost icon" onClick={() => setEditing(n.id)} aria-label={t('common.edit')}>
+                      <IconEdit size={16} />
+                    </button>
+                    <button className="btn ghost icon danger" onClick={() => confirm(t('common.confirmDelete')) && deleteNote(n.id)} aria-label={t('common.delete')}>
+                      <IconTrash size={16} />
+                    </button>
+                  </div>
+                </li>
+              ),
+            )}
+          </ul>
+        )}
+      </div>
+
+      {asking && (
+        <AskSection
+          note={asking}
+          onClose={() => setAsking(null)}
+          onPick={(target) => {
+            setSaving({ note: asking, target });
+            setAsking(null);
+          }}
+        />
+      )}
+      {s && s.target === 'medications' && (
+        <MedicationModal past defaultName={s.note.title} defaultStart={noteWhen(s.note.date)} defaultNotes={s.note.text} onClose={close} onSaved={() => markSaved(s.note, s.target)} />
+      )}
+      {s && s.target === 'lab' && (
+        <LabEntryModal
+          testId={testFromTitle(s.note.title)}
+          defaultValue={testFromTitle(s.note.title) && !LAB_BY_ID[testFromTitle(s.note.title)!].qual ? firstNumber(s.note.text) : undefined}
+          past
+          defaultWhen={noteWhen(s.note.date)}
+          defaultNote={detail}
+          onClose={close}
+          onSaved={() => markSaved(s.note, s.target)}
+        />
+      )}
+      {s && s.target !== 'medications' && s.target !== 'lab' && (
+        <ReadingModal kind={s.target} past defaultWhen={noteWhen(s.note.date)} defaultNote={detail} onClose={close} onSaved={() => markSaved(s.note, s.target)} />
+      )}
+    </div>
+  );
+}
+
 export function PastRecordsPage() {
   const { t } = useI18n();
-  const [tab, setTab] = useState<Tab>('readings');
-  const [reading, setReading] = useState<VitalKind | null>(null);
-  const [addMed, setAddMed] = useState(false);
-  const kinds: { k: VitalKind; icon: React.ReactNode; label: TKey }[] = [
-    { k: 'bloodPressure', icon: <IconGauge size={16} />, label: 'vital.bloodPressure' },
-    { k: 'heartRate', icon: <IconPulse size={16} />, label: 'vital.heartRate' },
-    { k: 'pulse', icon: <IconHeartPulse size={16} />, label: 'vital.pulseRate' },
-    { k: 'bloodSugar', icon: <IconDrop size={16} />, label: 'vital.bloodSugar' },
-    { k: 'weight', icon: <IconScale size={16} />, label: 'vital.weight' },
-    { k: 'spo2', icon: <IconWind size={16} />, label: 'vital.spo2' },
-    { k: 'temperature', icon: <IconThermometer size={16} />, label: 'vital.temperature' },
-    { k: 'cholesterol', icon: <IconFlask size={16} />, label: 'vital.cholesterol' },
-    { k: 'hba1c', icon: <IconFlask size={16} />, label: 'vital.hba1c' },
-    { k: 'mood', icon: <IconSmile size={16} />, label: 'vital.mood' },
-    { k: 'lab', icon: <IconTestTube size={16} />, label: 'nav.labTests' },
-  ];
+  const [tab, setTab] = useState<Tab>('notes');
 
   return (
     <>
       <PageHead title={t('past.title')} subtitle={t('past.subtitle')} />
+      <div className="notice">
+        <IconInfo size={18} />
+        <div>{t('past.everySection')}</div>
+      </div>
       <div className="card">
         <div className="tabs" role="tablist">
-          {(['readings', 'meds', 'doses', 'csv'] as Tab[]).map((k) => (
+          {(['notes', 'doses', 'csv'] as Tab[]).map((k) => (
             <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>
               {t(`past.tab.${k}` as TKey)}
             </button>
           ))}
         </div>
-        {tab === 'readings' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <p className="muted" style={{ margin: 0 }}>
-              {t('past.readingsHint')}
-            </p>
-            <div className="row" style={{ gap: 8 }}>
-              {kinds.map((x) => (
-                <button key={x.k} className="btn" onClick={() => setReading(x.k)}>
-                  {x.icon} {t(x.label)}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-        {tab === 'meds' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <p className="muted" style={{ margin: 0 }}>
-              {t('past.medsHint')}
-            </p>
-            <div className="row">
-              <button className="btn primary" onClick={() => setAddMed(true)}>
-                <IconPill size={16} /> {t('past.addMed')}
-              </button>
-            </div>
-            <div className="notice">
-              <IconInfo size={18} />
-              {t('past.doseChangeHint')}
-            </div>
-          </div>
-        )}
+        {tab === 'notes' && <NotesTab />}
         {tab === 'doses' && <BulkDoses />}
         {tab === 'csv' && <CsvImport />}
       </div>
-      {reading && <ReadingModal kind={reading} past onClose={() => setReading(null)} />}
-      {addMed && <MedicationModal past onClose={() => setAddMed(false)} />}
     </>
   );
 }

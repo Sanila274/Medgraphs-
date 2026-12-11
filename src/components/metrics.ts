@@ -7,8 +7,7 @@ import type {
   PulseReading,
   Spo2Reading,
   TemperatureReading,
-  CholesterolReading,
-  Hba1cReading,
+  LabReading,
   MoodReading,
   Reading,
   WeightReading,
@@ -21,12 +20,10 @@ import {
   classifyHR,
   classifySpo2,
   classifyTemp,
-  classifyLipid,
-  classifyHba1c,
-  type LipidKey,
   type Classification,
 } from '../reference/ranges';
-import { bmiFrom, kgTo, lipidTo, mgdlTo, tempTo } from '../utils';
+import { bmiFrom, kgTo, mgdlTo, tempTo } from '../utils';
+import { LAB_BY_ID, fromCanonical, labDp, labUnits } from '../reference/labs';
 
 const byTime = <T extends Reading>(a: T, b: T) => +new Date(a.takenAt) - +new Date(b.takenAt);
 
@@ -42,8 +39,16 @@ export function useMetrics() {
     const pulse = (readings.filter((r) => r.kind === 'pulse') as PulseReading[]).sort(byTime);
     const spo2 = (readings.filter((r) => r.kind === 'spo2') as Spo2Reading[]).sort(byTime);
     const temp = (readings.filter((r) => r.kind === 'temperature') as TemperatureReading[]).sort(byTime);
-    const chol = (readings.filter((r) => r.kind === 'cholesterol') as CholesterolReading[]).sort(byTime);
-    const a1c = (readings.filter((r) => r.kind === 'hba1c') as Hba1cReading[]).sort(byTime);
+    const labs = (readings.filter((r) => r.kind === 'lab') as LabReading[]).sort(byTime);
+    /** Results of one lab test that have a number, oldest first. */
+    const lab = (testId: string) => labs.filter((r) => r.test === testId && r.value != null);
+    /** Unit the person chose for a lab test, its decimals, and a converter from the default unit. */
+    const labUnit = (testId: string) => {
+      const test = LAB_BY_ID[testId];
+      const pref = settings.labUnits?.[testId];
+      const u = test && pref && labUnits(test).includes(pref) ? pref : (test?.unit ?? '');
+      return { unit: u, dp: test ? labDp(test, u) : 1, show: (v: number) => (test ? fromCanonical(test, v, u) : v) };
+    };
     const mood = (readings.filter((r) => r.kind === 'mood') as MoodReading[]).sort(byTime);
     const bp = (readings.filter((r) => r.kind === 'bloodPressure') as BloodPressureReading[]).sort(byTime);
     const bs = (readings.filter((r) => r.kind === 'bloodSugar') as BloodSugarReading[]).sort(byTime);
@@ -62,8 +67,9 @@ export function useMetrics() {
       pulse,
       spo2,
       temp,
-      chol,
-      a1c,
+      labs,
+      lab,
+      labUnit,
       mood,
       bp,
       bs,
@@ -79,19 +85,14 @@ export function useMetrics() {
       tUnit: settings.tempUnit,
       tLabel: settings.tempUnit === 'c' ? '°C' : '°F',
       showT: (c: number) => tempTo(c, settings.tempUnit),
-      /** Lipids follow the lab-unit choice (mg/dL or mmol/L). */
-      showL: (mgdl: number, tg = false) => lipidTo(mgdl, gUnit, tg),
-      lDp: gUnit === 'mgdl' ? 0 : 2,
       classifySpo2: (pct: number): Classification => classifySpo2(pct),
       classifyTemp: (c: number): Classification => classifyTemp(c),
-      classifyLipid: (k: LipidKey, mgdl: number): Classification => classifyLipid(k, mgdl, profile.sex),
-      classifyA1c: (pct: number): Classification => classifyHba1c(pct),
       classifyBP: (r: BloodPressureReading): Classification => classifyBP(r.systolic, r.diastolic, profile.age),
       classifyHR: (bpm: number): Classification => classifyHR(bpm, profile.age),
       classifyBS: (r: BloodSugarReading): Classification => classifyGlucose(r.mgdl, r.context),
       classifyBMI: (v: number): Classification => classifyBMI(v, scheme),
     };
-  }, [readings, profile, settings.weightUnit, settings.glucoseUnit, settings.tempUnit]);
+  }, [readings, profile, settings.weightUnit, settings.glucoseUnit, settings.tempUnit, settings.labUnits]);
 }
 
 export type Metrics = ReturnType<typeof useMetrics>;

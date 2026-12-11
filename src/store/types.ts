@@ -44,7 +44,11 @@ export interface Settings {
   lock: LockSettings;
   /** Preferred unit per lab test id (default unit when missing). */
   labUnits?: Record<string, string>;
+  /** Size of all text in the app. */
+  textSize?: TextSize;
 }
+
+export type TextSize = 'normal' | 'large' | 'xl';
 
 export type TempUnit = 'c' | 'f';
 
@@ -79,8 +83,6 @@ export type VitalKind =
   | 'bloodSugar'
   | 'spo2'
   | 'temperature'
-  | 'cholesterol'
-  | 'hba1c'
   | 'mood'
   | 'lab';
 
@@ -129,7 +131,11 @@ export interface TemperatureReading extends BaseReading {
   site?: TempSite;
 }
 
-/** Lipid panel in mg/dL. Any field may be missing. */
+/**
+ * Older versions kept cholesterol and HbA1c in their own "Lab results" section.
+ * They are now ordinary lab tests; these shapes are only read when old data is
+ * moved over (see store/migrate.ts).
+ */
 export interface CholesterolReading extends BaseReading {
   kind: 'cholesterol';
   total?: number;
@@ -192,8 +198,6 @@ export type Reading =
   | PulseReading
   | Spo2Reading
   | TemperatureReading
-  | CholesterolReading
-  | Hba1cReading
   | MoodReading
   | LabReading
   | BloodPressureReading | BloodSugarReading;
@@ -243,11 +247,33 @@ export interface DoseLog {
   recordedAt: string;
 }
 
+/** A cell on the dashboard: a section, or `lab:<test id>` for one lab test. */
+export type DashCard = string;
+
+export type NoteType = 'test' | 'medicine' | 'medical' | 'other';
+
+/** A free-text entry in Past records (an old test, a medicine, an illness…). */
+export interface HealthNote {
+  id: string;
+  /** Date it happened (ISO). */
+  date: string;
+  type: NoteType;
+  title: string;
+  text?: string;
+  /** Sections it was also saved to (page ids). */
+  savedTo?: string[];
+  createdAt: string;
+}
+
 export interface UserData {
   profile: Profile;
   readings: Reading[];
   medications: Medication[];
   doseLogs: DoseLog[];
+  /** Dashboard cards in order. Undefined = the default set. */
+  dashboard?: DashCard[];
+  /** Past-records notes. */
+  notes?: HealthNote[];
 }
 
 export interface AppState {

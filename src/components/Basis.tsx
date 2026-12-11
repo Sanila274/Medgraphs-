@@ -1,6 +1,23 @@
+import { createContext, useContext } from 'react';
 import { useUser } from '../store/AppContext';
+import type { Ethnicity, Sex } from '../store/types';
 import { useI18n, type TKey } from '../i18n';
 import { bmiScheme, bpUsesAdultThresholds, heartRateRange } from '../reference/ranges';
+
+/** Who the reference ranges are shown for (the Reference ranges page can compare other ages, sexes and ethnicities). */
+export interface RefProfile {
+  age: number;
+  sex: Sex;
+  ethnicity: Ethnicity;
+}
+export const RefProfileContext = createContext<RefProfile | null>(null);
+
+/** The profile to show ranges for: a comparison chosen on the Reference ranges page, else the active person. */
+export function useRefProfile(): RefProfile {
+  const override = useContext(RefProfileContext);
+  const { profile } = useUser();
+  return override ?? profile;
+}
 
 export type BasisKind = 'bp' | 'hr' | 'pulse' | 'bmi' | 'bs' | 'spo2' | 'temp' | 'lipid' | 'a1c';
 
@@ -10,7 +27,9 @@ export type BasisKind = 'bp' | 'hr' | 'pulse' | 'bmi' | 'bs' | 'spo2' | 'temp' |
  */
 export function ReferenceBasis({ kind }: { kind: BasisKind }) {
   const { t } = useI18n();
-  const { profile } = useUser();
+  const profile = useRefProfile();
+  const own = useUser().profile;
+  const isOwn = own.age === profile.age && own.sex === profile.sex && own.ethnicity === profile.ethnicity;
   const age = profile.age;
   const eth = t(`eth.${profile.ethnicity}` as TKey);
 
@@ -86,7 +105,7 @@ export function ReferenceBasis({ kind }: { kind: BasisKind }) {
       <span>{standard}</span>
       <span className="k">{t('basis.ageGroup')}</span>
       <span>
-        {ageGroup} <span className="faint">({t('basis.yourAge', { age })})</span>
+        {ageGroup} <span className="faint">({isOwn ? t('basis.yourAge', { age }) : t('basis.shownAge', { age })})</span>
       </span>
       <span className="k">{t('basis.population')}</span>
       <span>{population}</span>

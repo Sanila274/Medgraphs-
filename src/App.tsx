@@ -26,13 +26,20 @@ import {
   IconHeartPulse,
   IconWind,
   IconThermometer,
-  IconFlask,
   IconSmile,
   IconTestTube,
+  IconCamera,
+  IconChevron,
+  IconMenu,
+  IconMore,
+  IconText,
+  IconX,
 } from './components/Icons';
 import { LabTestsPage } from './components/LabTests';
 import { AboutPage } from './components/About';
-import { LabsPage, MoodPage, Spo2Page, TemperaturePage } from './components/MorePages';
+import { MoodPage, Spo2Page, TemperaturePage } from './components/MorePages';
+import { ScanReportModal } from './components/ScanReport';
+import { LAB_CATEGORIES } from './reference/labs';
 import { LockGate } from './components/Lock';
 import { ReminderRunner } from './components/Reminders';
 import { UPDATE_EVENT } from './pwa';
@@ -46,11 +53,9 @@ type Page =
   | 'spo2'
   | 'temperature'
   | 'bloodSugar'
-  | 'labs'
   | 'labTests'
   | 'mood'
   | 'weight'
-  | 'bmi'
   | 'medications'
   | 'analysis'
   | 'past'
@@ -58,25 +63,46 @@ type Page =
   | 'settings'
   | 'about';
 
-const NAV: { id: Page; key: TKey; icon: ReactNode; mobile?: boolean }[] = [
-  { id: 'dashboard', key: 'nav.dashboard', icon: <IconDashboard />, mobile: true },
-  { id: 'bloodPressure', key: 'nav.bloodPressure', icon: <IconGauge />, mobile: true },
-  { id: 'heartRate', key: 'nav.heartRate', icon: <IconPulse />, mobile: true },
-  { id: 'pulse', key: 'nav.pulse', icon: <IconHeartPulse />, mobile: true },
-  { id: 'spo2', key: 'nav.spo2', icon: <IconWind />, mobile: true },
-  { id: 'temperature', key: 'nav.temperature', icon: <IconThermometer />, mobile: true },
-  { id: 'bloodSugar', key: 'nav.bloodSugar', icon: <IconDrop />, mobile: true },
-  { id: 'weight', key: 'nav.weightBmi', icon: <IconScale />, mobile: true },
-  { id: 'labs', key: 'nav.labs', icon: <IconFlask />, mobile: true },
-  { id: 'labTests', key: 'nav.labTests', icon: <IconTestTube />, mobile: true },
-  { id: 'mood', key: 'nav.mood', icon: <IconSmile />, mobile: true },
-  { id: 'medications', key: 'nav.medications', icon: <IconPill />, mobile: true },
-  { id: 'analysis', key: 'nav.analysis', icon: <IconChart />, mobile: true },
-  { id: 'past', key: 'nav.past', icon: <IconHistory />, mobile: true },
-  { id: 'reference', key: 'nav.reference', icon: <IconBook />, mobile: true },
-  { id: 'settings', key: 'nav.settings', icon: <IconSettings />, mobile: true },
-  { id: 'about', key: 'nav.about', icon: <IconInfo />, mobile: true },
+interface NavItem {
+  id: Page;
+  key: TKey;
+  icon: ReactNode;
+}
+
+/** Sections in the side panel (computer) and the ☰ menu (phone), in groups. */
+export const NAV_GROUPS: { key: TKey; items: NavItem[] }[] = [
+  {
+    key: 'nav.group.vitals',
+    items: [
+      { id: 'bloodPressure', key: 'nav.bloodPressure', icon: <IconGauge /> },
+      { id: 'heartRate', key: 'nav.heartRate', icon: <IconPulse /> },
+      { id: 'pulse', key: 'nav.pulse', icon: <IconHeartPulse /> },
+      { id: 'spo2', key: 'nav.spo2', icon: <IconWind /> },
+      { id: 'temperature', key: 'nav.temperature', icon: <IconThermometer /> },
+      { id: 'bloodSugar', key: 'nav.bloodSugar', icon: <IconDrop /> },
+      { id: 'weight', key: 'nav.weightBmi', icon: <IconScale /> },
+    ],
+  },
+  {
+    key: 'nav.group.health',
+    items: [
+      { id: 'labTests', key: 'nav.labTests', icon: <IconTestTube /> },
+      { id: 'medications', key: 'nav.medications', icon: <IconPill /> },
+      { id: 'mood', key: 'nav.mood', icon: <IconSmile /> },
+    ],
+  },
+  {
+    key: 'nav.group.records',
+    items: [
+      { id: 'past', key: 'nav.past', icon: <IconHistory /> },
+      { id: 'reference', key: 'nav.reference', icon: <IconBook /> },
+    ],
+  },
 ];
+
+const PAGES: Page[] = ['dashboard', 'analysis', 'settings', 'about', ...NAV_GROUPS.flatMap((g) => g.items.map((i) => i.id))];
+/** Old addresses that moved: BMI lives in Weight & BMI, and "Lab results" is now part of Lab tests. */
+const MOVED: Record<string, string> = { bmi: 'weight', labs: 'labTests?cat=lipids', scan: 'labTests?scan=1' };
 
 function useResolvedTheme(): ResolvedTheme {
   const { settings } = useApp();
@@ -95,12 +121,18 @@ function useResolvedTheme(): ResolvedTheme {
   return resolved;
 }
 
-function usePage(): [Page, (p: string) => void] {
-  const read = () => {
-    const h = window.location.hash.replace('#/', '').replace('#', '').split('?')[0] as Page;
-    return NAV.some((n) => n.id === h) ? h : 'dashboard';
+function usePage(): [Page, string, (p: string) => void] {
+  const read = (): [Page, string] => {
+    const raw = window.location.hash.replace('#/', '').replace('#', '');
+    const [h, q = ''] = raw.split('?');
+    if (MOVED[h]) {
+      window.history.replaceState(null, '', `#/${MOVED[h]}`);
+      const [p2, q2 = ''] = MOVED[h].split('?');
+      return [p2 as Page, q2];
+    }
+    return PAGES.includes(h as Page) ? [h as Page, q] : ['dashboard', ''];
   };
-  const [page, setPage] = useState<Page>(read);
+  const [[page, query], setPage] = useState<[Page, string]>(read);
   useEffect(() => {
     const fn = () => setPage(read());
     window.addEventListener('hashchange', fn);
@@ -110,7 +142,7 @@ function usePage(): [Page, (p: string) => void] {
     window.location.hash = `/${p}`;
     window.scrollTo({ top: 0 });
   };
-  return [page, go];
+  return [page, query, go];
 }
 
 function Clock() {
@@ -142,11 +174,122 @@ function Brand() {
   );
 }
 
+/** Every section, grouped; Lab tests can open to show its groups of tests. */
+function SectionNav({ page, query, go }: { page: Page; query: string; go: (p: string) => void }) {
+  const { t } = useI18n();
+  const [labsOpen, setLabsOpen] = useState(page === 'labTests');
+  const cat = new URLSearchParams(query).get('cat');
+  const item = (n: NavItem) => (
+    <button key={n.id} className={`nav-item ${page === n.id && !(n.id === 'labTests' && cat) ? 'active' : ''}`} onClick={() => go(n.id)} aria-current={page === n.id ? 'page' : undefined}>
+      {n.icon}
+      <span className="nav-label">{t(n.key)}</span>
+    </button>
+  );
+  return (
+    <nav className="section-nav" aria-label={t('nav.sections')}>
+      {item({ id: 'dashboard', key: 'nav.dashboard', icon: <IconDashboard /> })}
+      {NAV_GROUPS.map((g) => (
+        <div key={g.key} className="nav-group">
+          <div className="nav-group-title">{t(g.key)}</div>
+          {g.items.map((n) =>
+            n.id === 'labTests' ? (
+              <div key={n.id}>
+                <div className="nav-row">
+                  {item(n)}
+                  <button
+                    className={`nav-expand ${labsOpen ? 'open' : ''}`}
+                    onClick={() => setLabsOpen((o) => !o)}
+                    aria-expanded={labsOpen}
+                    aria-label={t('nav.showTestGroups')}
+                    title={t('nav.showTestGroups')}
+                  >
+                    <IconChevron size={16} />
+                  </button>
+                </div>
+                {labsOpen && (
+                  <div className="nav-sub">
+                    {LAB_CATEGORIES.map((c) => (
+                      <button key={c} className={`nav-subitem ${page === 'labTests' && cat === c ? 'active' : ''}`} onClick={() => go(`labTests?cat=${c}`)}>
+                        {t(`labs.cat.${c}` as TKey)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              item(n)
+            ),
+          )}
+        </div>
+      ))}
+    </nav>
+  );
+}
+
+/** Bottom bar: Dashboard, Analysis, Scan a report and More (About, Settings). */
+function BottomBar({ page, go, onScan }: { page: Page; go: (p: string) => void; onScan: () => void }) {
+  const { t } = useI18n();
+  const [more, setMore] = useState(false);
+  useEffect(() => {
+    if (!more) return;
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && setMore(false);
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [more]);
+  const open = (p: string) => {
+    setMore(false);
+    go(p);
+  };
+  return (
+    <>
+      {more && <div className="more-backdrop" onClick={() => setMore(false)} />}
+      <nav className="bottom-nav" aria-label={t('nav.tools')}>
+        <div className="dock">
+        <button className={page === 'dashboard' ? 'active' : ''} onClick={() => open('dashboard')} aria-current={page === 'dashboard' ? 'page' : undefined}>
+          <IconDashboard />
+          {t('nav.dashboard')}
+        </button>
+        <button className={page === 'analysis' ? 'active' : ''} onClick={() => open('analysis')} aria-current={page === 'analysis' ? 'page' : undefined}>
+          <IconChart />
+          {t('nav.analysis')}
+        </button>
+        <button onClick={onScan}>
+          <span className="bn-icon">
+            <IconCamera />
+            <span className="pill beta">{t('scan.beta')}</span>
+          </span>
+          <span className="bn-label">{t('nav.scan')}</span>
+        </button>
+        <button className={more || page === 'about' || page === 'settings' ? 'active' : ''} onClick={() => setMore((m) => !m)} aria-expanded={more} aria-haspopup="menu">
+          <IconMore />
+          {t('nav.more')}
+        </button>
+        {more && (
+          <div className="more-menu" role="menu">
+            <button role="menuitem" className={page === 'about' ? 'active' : ''} onClick={() => open('about')}>
+              <IconInfo /> {t('nav.about')}
+            </button>
+            <button role="menuitem" className={page === 'settings' ? 'active' : ''} onClick={() => open('settings')}>
+              <IconSettings /> {t('nav.settings')}
+            </button>
+            <button role="menuitem" onClick={() => open('settings?focus=text')}>
+              <IconText /> {t('settings.textSize')}
+            </button>
+          </div>
+        )}
+        </div>
+      </nav>
+    </>
+  );
+}
+
 function Shell({ resolved }: { resolved: ResolvedTheme }) {
   const { t } = useI18n();
   const { user, state } = useApp();
-  const [page, go] = usePage();
+  const [page, query, go] = usePage();
   const [adding, setAdding] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const peopleCount = Object.keys(state.users).length;
   const [countWhenAdding, setCountWhenAdding] = useState(peopleCount);
 
@@ -158,6 +301,15 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [adding, peopleCount, countWhenAdding]);
+
+  // Close the phone menu when the page changes or Escape is pressed.
+  useEffect(() => setDrawer(false), [page, query]);
+  useEffect(() => {
+    if (!drawer) return;
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && setDrawer(false);
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [drawer]);
 
   if (!user) return <Onboarding resolved={resolved} />;
   if (adding)
@@ -185,9 +337,6 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
     case 'temperature':
       content = <TemperaturePage />;
       break;
-    case 'labs':
-      content = <LabsPage />;
-      break;
     case 'labTests':
       content = <LabTestsPage />;
       break;
@@ -201,9 +350,6 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
       content = <BloodSugarPage />;
       break;
     case 'weight':
-      content = <WeightPage />;
-      break;
-    case 'bmi': // BMI now lives in the weight section
       content = <WeightPage />;
       break;
     case 'medications':
@@ -227,21 +373,22 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
 
   return (
     <div className="shell">
-      <aside className="sidebar">
-        <Brand />
-        {NAV.map((n, i) => (
-          <div key={n.id}>
-            {i === 11 || i === 14 ? <div className="nav-sep" /> : null}
-            <button className={`nav-item ${page === n.id ? 'active' : ''}`} onClick={() => go(n.id)} aria-current={page === n.id ? 'page' : undefined}>
-              {n.icon}
-              {t(n.key)}
-            </button>
-          </div>
-        ))}
+      <aside className={`sidebar ${drawer ? 'open' : ''}`} aria-label={t('nav.sections')}>
+        <div className="sidebar-top">
+          <Brand />
+          <button className="btn icon ghost drawer-close" onClick={() => setDrawer(false)} aria-label={t('common.close')}>
+            <IconX />
+          </button>
+        </div>
+        <SectionNav page={page} query={query} go={go} />
         <div className="sidebar-foot">{t('app.tagline')}</div>
       </aside>
+      {drawer && <div className="drawer-backdrop" onClick={() => setDrawer(false)} />}
       <div className="main">
         <header className="topbar">
+          <button className="btn icon menu-btn" onClick={() => setDrawer(true)} aria-label={t('nav.menu')} aria-expanded={drawer}>
+            <IconMenu />
+          </button>
           <a className="mobile-brand" href="#/dashboard" aria-label="MedAnalytics">
             <Logo />
             <div className="mb-text">
@@ -258,9 +405,6 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
           <div className="hide-mobile">
             <LanguageSelect compact />
           </div>
-          <a className="btn icon" href="#/about" aria-label={t('nav.about')} title={t('nav.about')}>
-            <IconInfo />
-          </a>
           <ThemeToggle resolved={resolved} />
           <PersonSwitcher
             onAdd={() => {
@@ -270,19 +414,13 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
             onManage={() => go('settings')}
           />
         </header>
-        <main className="content" key={page + user.profile.id}>
+        <main className="content" key={page + query + user.profile.id}>
           {content}
         </main>
         <Credit />
       </div>
-      <nav className="bottom-nav">
-        {NAV.filter((n) => n.mobile).map((n) => (
-          <button key={n.id} className={page === n.id ? 'active' : ''} onClick={() => go(n.id)}>
-            {n.icon}
-            {t(n.key)}
-          </button>
-        ))}
-      </nav>
+      <BottomBar page={page} go={go} onScan={() => setScanning(true)} />
+      {scanning && <ScanReportModal onClose={() => setScanning(false)} />}
       <ToastHost />
     </div>
   );
@@ -310,9 +448,16 @@ function UpdateBanner() {
   );
 }
 
+const TEXT_SCALE = { normal: '100%', large: '115%', xl: '130%' } as const;
+
 function Themed() {
   const resolved = useResolvedTheme();
   const { settings } = useApp();
+  // Larger text: every size in the app is in rem, so scaling the root scales everything.
+  useEffect(() => {
+    document.documentElement.style.fontSize = TEXT_SCALE[settings.textSize ?? 'normal'];
+    document.documentElement.dataset.text = settings.textSize ?? 'normal';
+  }, [settings.textSize]);
   return (
     <I18nProvider code={settings.language}>
       <ThemeContext.Provider value={resolved}>
