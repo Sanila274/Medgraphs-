@@ -427,6 +427,14 @@ textarea {
   color: var(--text-2);
   white-space: nowrap;
 }
+.pill.beta {
+  padding: 0 7px;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: color-mix(in srgb, var(--accent, #2563eb) 14%, transparent);
+  color: var(--accent, #2563eb);
+}
 .live-dot {
   width: 8px;
   height: 8px;

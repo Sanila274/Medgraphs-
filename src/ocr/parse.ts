@@ -18,8 +18,13 @@ export interface ScanRow {
   unitGuessed: boolean;
   /** True when a number looked misread (for example a lost decimal point) and was corrected. */
   fixed?: boolean;
-  /** A likely reading when the value looks like it lost its decimal point (never applied by itself). */
+  /**
+   * A likely reading when the value looks like it lost its decimal point. When
+   * `corrected` is set, the value was already changed and this is the number as read.
+   */
   suggest?: number;
+  /** True when a lost decimal point was put back (the value read is in `suggest`). */
+  corrected?: boolean;
   include: boolean;
 }
 
@@ -126,6 +131,9 @@ const UNIT_SYNONYMS: Record<string, string> = {
   'x10e12/l': '×10¹²/L',
   'mg/dl': 'mg/dL',
   'g/dl': 'g/dL',
+  'gm/dl': 'g/dL',
+  'gms/dl': 'g/dL',
+  'gm%': 'g/dL',
   'mmol/l': 'mmol/L',
   'umol/l': 'µmol/L',
   'meq/l': 'mEq/L',
@@ -167,7 +175,11 @@ const UNIT_TOKENS = Object.keys(UNIT_SYNONYMS).sort((a, b) => b.length - a.lengt
 
 /** Finds a unit in `text` that this test accepts. */
 function findUnit(test: LabTest, text: string): string | undefined {
-  const k = unitKey(text);
+  // OCR reads µ as p or u, and "/" as l or I ("pg/dL" for µg/dL, "gldL", "mmoliL").
+  const k = unitKey(text)
+    .replace(/^(p|µ)(?=g\/dl|g\/l|iu|lu|mol)/, 'u')
+    .replace(/^(plu|ulu|piu)/, 'uiu')
+    .replace(/^(m?g|mmol|umol|ng|pg|ug|iu|u|meq)[il1](?=dl|l(?![a-z])|ml)/, '$1/');
   const allowed = labUnits(test);
   // Lakhs per cubic mm (South Asian reports): 1 lakh/mm³ = 100 ×10³/µL.
   if (/lakh/i.test(text) && allowed.includes('×10³/µL')) return 'lakh/mm³';
@@ -227,6 +239,9 @@ function aliases(): Alias[] {
       const parts = [n, n.replace(/\s*\(.*?\)\s*/g, ' ').trim(), ...(n.match(/\(([^)]+)\)/g) ?? []).map((x) => x.slice(1, -1))];
       for (const p of parts) {
         const a = norm(p);
+        // Words in brackets such as "(blood)" or "(fasting)" qualify a name;
+        // alone they would match far too much ("White Blood Cell Count").
+        if (GENERIC.has(a)) continue;
         if (a.length < 2 && !/^[kp]$/.test(a)) continue;
         const key = `${a}|${t.id}`;
         if (seen.has(key)) continue;
@@ -239,11 +254,39 @@ function aliases(): Alias[] {
   return ALIASES;
 }
 
+const GENERIC = new Set(
+  'blood serum plasma urine fasting random total free direct indirect absolute count mean ratio level test adult children male female spot 24h 24 h random urine'.split(' '),
+);
+
+/** Letters OCR often swaps (l/1/I, O/0, rn/m, e/c), folded together for a second, looser match. */
+export function ocrFold(s: string): string {
+  return norm(s)
+    .replace(/rn/g, 'm')
+    .replace(/vv/g, 'w')
+    .replace(/[€]/g, 'e')
+    .replace(/[1il|!]/g, 'l')
+    .replace(/[0o]/g, 'o')
+    .replace(/[e]/g, 'c')
+    .replace(/[^\p{L}\p{N}+%/ ]/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+let FOLDED: { a: string; id: string }[] | null = null;
+function folded() {
+  if (!FOLDED) FOLDED = aliases().filter((x) => x.latin).map((x) => ({ a: ocrFold(x.a), id: x.id })).filter((x) => x.a.length >= 3);
+  return FOLDED;
+}
+
 const PCT_TO_ABS: Record<string, string> = { neutp: 'neut', lymphp: 'lymph', monop: 'mono', eosp: 'eos', basop: 'baso' };
 const ABS_TO_PCT = Object.fromEntries(Object.entries(PCT_TO_ABS).map(([a, b]) => [b, a]));
 
+/** Length of the longest test name found by the last matchTests call. */
+let lastLen = 0;
+
 /** Tests whose name is in `label`, best (longest) first. */
-function matchTests(label: string): string[] {
+export function matchTests(label: string): string[] {
+  lastLen = 0;
   const l = norm(label);
   if (!l) return [];
   const hits: { id: string; len: number }[] = [];
@@ -260,14 +303,25 @@ function matchTests(label: string): string[] {
     } else if (l.includes(al.a)) hits.push({ id: al.id, len: al.a.length });
   }
   if (!hits.length) {
+    // Letters OCR confuses ("HbAlc", "Mev", "€GFR").
+    const f = ` ${ocrFold(label)} `;
+    for (const al of folded()) if (f.includes(` ${al.a} `)) hits.push({ id: al.id, len: al.a.length });
+  }
+  if (!hits.length) {
     // Allow one misread letter in longer names ("Haemoglobln", "尿和蛋白").
     for (const al of aliases()) {
       if (al.a.length < (al.latin ? 7 : 3)) continue;
       if (nearIn(l, al.a)) hits.push({ id: al.id, len: al.a.length - 1 });
     }
+    if (!hits.length) {
+      // Short folded names with one extra or wrong letter ("HbA1lc").
+      const f = ocrFold(label);
+      for (const al of folded()) if (al.a.length >= 5 && !al.a.includes(' ') && f.split(' ').some((w) => w.length >= al.a.length && within1(w, al.a))) hits.push({ id: al.id, len: al.a.length - 1 });
+    }
     if (!hits.length) return [];
   }
   const max = Math.max(...hits.map((h) => h.len));
+  lastLen = max;
   return [...new Set(hits.filter((h) => h.len >= max - 1).sort((a, b) => b.len - a.len).map((h) => h.id))];
 }
 
@@ -319,10 +373,13 @@ export function cleanNumbers(s: string): string {
       .replace(/[٫]/g, '.')
       .replace(/．/g, '.')
       .replace(/，/g, ',')
+      // "2:5" → 2.5 (a misread point); titres such as 1:80 are left alone.
+      .replace(/(?<![\d:])([02-9]|\d{2,}):(\d)(?![\d:])/g, '$1.$2')
       // 4,500 → 4500 (thousands); 4,5 → 4.5 (decimal comma).
       .replace(/(\d),(\d{3})(?!\d)/g, '$1$2')
       .replace(/(\d),(\d{1,2})(?!\d)/g, '$1.$2')
-      .replace(/(\d) (\d{3})(?!\d)/g, '$1$2')
+      // "4 500" → 4500, but not "B12 312" (a name, then the value).
+      .replace(/(?<![\p{L}\d.])(\d{1,3}) (\d{3})(?![\d.])/gu, '$1$2')
   );
 }
 
@@ -339,21 +396,31 @@ const BLOOD_HEAD = /\b(haematology|hematology|full blood count|complete blood co
 
 /** Reads a report date like 2026-03-14, 14/03/2026 or 14.03.26. */
 export function findDate(text: string, preferMonthFirst = false): Date | undefined {
-  const s = cleanNumbers(text);
-  let m = s.match(/\b(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
-  if (m) return mk(+m[1], +m[2], +m[3]);
-  m = s.match(/\b(\d{1,2})[-/.](\d{1,2})[-/.](20\d{2}|\d{2})\b/);
-  if (m) {
-    let a = +m[1];
-    let b = +m[2];
-    const y = m[3].length === 2 ? 2000 + +m[3] : +m[3];
-    if (a > 12 || (!preferMonthFirst && b <= 12)) return mk(y, b, a);
-    [a, b] = [b, a];
-    return mk(y, b, a);
+  const all = cleanNumbers(text);
+  // Lines that name a date ("Collected", "Reported", "Date") come first, so a
+  // range such as "5.1-14.1" is never taken for a date.
+  const keyed = all.split('\n').filter((l) => DATE_WORD.test(l)).join('\n');
+  return (keyed && dateIn(keyed, preferMonthFirst)) || dateIn(all, preferMonthFirst);
+}
+const DATE_WORD = /\b(date|dated|collected|collection|reported|report|received|registered|sample|drawn|fecha|data|datum|date de)\b|日期|日付|採取|तारीख|التاريخ/i;
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+function dateIn(s: string, preferMonthFirst: boolean): Date | undefined {
+  for (const m of s.matchAll(/\b(20\d{2})([-/.年])(\d{1,2})[-/.月](\d{1,2})(?![\d.])/g)) {
+    const d = mk(+m[1], +m[3], +m[4]);
+    if (d) return d;
   }
-  const months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-  m = s.match(/\b(\d{1,2})[\s-]*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s,-]*(20\d{2})/i);
-  if (m) return mk(+m[3], months.indexOf(m[2].toLowerCase()) + 1, +m[1]);
+  for (const m of s.matchAll(/\b(\d{1,2})[\s-]*(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?[\s,-]*(20\d{2})/gi)) {
+    const d = mk(+m[3], MONTHS.indexOf(m[2].toLowerCase()) + 1, +m[1]);
+    if (d) return d;
+  }
+  for (const m of s.matchAll(/(?<![\d.])(\d{1,2})([-/.])(\d{1,2})\2(20\d{2}|\d{2})(?![\d.])/g)) {
+    let a = +m[1];
+    let b = +m[3];
+    const y = m[4].length === 2 ? 2000 + +m[4] : +m[4];
+    if (!(a > 12 || (!preferMonthFirst && b <= 12))) [a, b] = [b, a];
+    const d = mk(y, b, a);
+    if (d) return d;
+  }
   return undefined;
 }
 function mk(y: number, mo: number, d: number): Date | undefined {
@@ -362,41 +429,130 @@ function mk(y: number, mo: number, d: number): Date | undefined {
   return +dt > Date.now() + 86400000 ? undefined : dt;
 }
 
-/** Parses the whole text of a report. */
+type Section = 'urine' | 'blood' | null;
+type Found = Omit<ScanRow, 'raw' | 'key' | 'include'>;
+
+const tidy = (raw: string) => cleanNumbers(raw).replace(/[|¦]/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** Reads one line (or a few lines joined): the tests named in it and, if found, its result. */
+/** Column headings ("Test Result Units Reference Range") and patient details, never results. */
+const HEADER_WORDS = /\b(test|tests|result|results|units?|reference|range|flag|parameters?|investigations?|value|specimen|method|patient|name|age|sex|gender|dob|collected|reported|received|registered|doctor|physician|referred|ref\.? by|sample|lab no|uhid|mrn|barcode|page)\b/gi;
+function isHeader(line: string): boolean {
+  return (line.match(HEADER_WORDS)?.length ?? 0) >= 3;
+}
+
+function readLine(line: string, section: Section): { ids: string[]; row: Found | null; len: number } {
+  if (isHeader(line)) return { ids: [], row: null, len: 0 };
+  // The name ends where a stand-alone number starts; names such as "Free T4",
+  // "CA 19-9" or "25-OH vitamin D" contain digits, so try each number in turn.
+  const starts = [...line.matchAll(/(?:^|\s)[<>≤≥]?\d/g)].map((m) => (m.index ?? 0) + (m[0].length > 1 && /\s/.test(m[0][0]) ? 1 : 0));
+  let ids: string[] = [];
+  let cut = line.length;
+  let len = 0;
+  for (const st of [...starts.slice(0, 4), line.length]) {
+    ids = matchTests(line.slice(0, st));
+    if (ids.length) {
+      len = lastLen;
+      cut = st;
+      break;
+    }
+  }
+  if (!ids.length) return { ids, row: null, len };
+  // Words such as "Negative" can sit right after the name with no number.
+  const rest = line.slice(cut === line.length ? Math.min(line.length, nameLen(line, ids)) : cut);
+  return { ids, row: readValue(ids, rest, section), len };
+}
+
+const REF_WORD = /\b(ref|reference|range|normal|interval|expected|bio\.? ?ref|rango|intervallo|valori|valeurs|referenz|norm)|参考|基準|संदर्भ|مرجع|المرجع/i;
+const RANGE_ONLY = new RegExp(`^[([]?\\s*(?:${NUM}\\s*(?:-|–|—|~|to)\\s*${NUM}|[<>≤≥]\\s*${NUM})`);
+
+/** True for a line that only gives the reference range of the result above it. */
+function isRangeLine(line: string): boolean {
+  if (matchTests(line.replace(/[\d.,:;()[\]<>≤≥%/-]+/g, ' ')).length) return false;
+  return (REF_WORD.test(line) && /\d/.test(line)) || RANGE_ONLY.test(line);
+}
+
+/**
+ * Parses the whole text of a report. Results may sit on one line (tables) or
+ * across lines (phone apps and narrow screenshots: the name, then the value,
+ * then "Reference: 13.0 - 17.0"); long names may wrap onto a second line.
+ */
 export function parseReport(text: string, opts: { preferMonthFirst?: boolean } = {}): ParseResult {
   const rows: ScanRow[] = [];
-  let section: 'urine' | 'blood' | null = null;
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  let section: Section = null;
+  const raws = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lines = raws.map(tidy);
   let n = 0;
-  for (const raw of lines) {
-    const line = cleanNumbers(raw).replace(/[|¦]/g, ' ').replace(/\s+/g, ' ');
-    // The name ends where a stand-alone number starts; names such as "Free T4",
-    // "CA 19-9" or "25-OH vitamin D" contain digits, so try each number in turn.
-    const starts = [...line.matchAll(/(?:^|\s)[<>≤≥]?\d/g)].map((m) => (m.index ?? 0) + (m[0].length > 1 && /\s/.test(m[0][0]) ? 1 : 0));
-    let ids: string[] = [];
-    let cut = line.length;
-    for (const st of [...starts.slice(0, 4), line.length]) {
-      ids = matchTests(line.slice(0, st));
-      if (ids.length) {
-        cut = st;
-        break;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    let raw = raws[i];
+    let got = readLine(line, section);
+    if (i + 1 < lines.length && !isRangeLine(lines[i + 1])) {
+      // The value, or the rest of a long name, may be on the next line.
+      const nextLine = lines[i + 1];
+      const next = readLine(nextLine, section);
+      const joined = readLine(`${line} ${nextLine}`, section);
+      const firstNum = line.search(/(?:^|\s)[<>≤≥]?\d/);
+      // "Red Blood 4.52 x10^12/L 4.50 - 5.50" / "Cell Count": the name goes on below the value.
+      const spliced =
+        !got.ids.length && firstNum > 0 && !/\d/.test(nextLine) && !REF_WORD.test(line) && /\p{L}{2}/u.test(line.slice(0, firstNum)) ? readLine(`${line.slice(0, firstNum)} ${nextLine} ${line.slice(firstNum)}`, section) : null;
+      const pick =
+        // "Haemoglobin" / "13.2 g/dL": a name, then a line with only the value.
+        !got.row && joined.row && !next.ids.length
+          ? joined
+          : // "HDL" / "Cholesterol 42", "Glucose," / "Fasting 104": the name spans both lines.
+            joined.row && joined.len > Math.max(got.len, next.len)
+            ? joined
+            : spliced?.row && spliced.len > got.len
+              ? spliced
+              : null;
+      if (pick) {
+        got = pick;
+        raw = `${raw} ${raws[i + 1]}`;
+        i++;
       }
     }
-    if (!ids.length) {
-      if (URINE_HEAD.test(line) || URINE_HEAD_CJK.test(line)) section = 'urine';
-      else if (BLOOD_HEAD.test(line)) section = 'blood';
+    if (!got.row) {
+      if (!got.ids.length) {
+        if (URINE_HEAD.test(line) || URINE_HEAD_CJK.test(line)) section = 'urine';
+        else if (BLOOD_HEAD.test(line)) section = 'blood';
+      }
       continue;
     }
-    // Words such as "Negative" can sit right after the name with no number.
-    const rest = line.slice(cut === line.length ? Math.min(line.length, nameLen(line, ids)) : cut);
-    const row = readValue(ids, rest, section);
-    if (!row) continue;
+    let row = got.row;
+    // "Reference: 13.0 - 17.0 g/dL" on the line below.
+    if (row.value != null && row.lo == null && row.hi == null && i + 1 < lines.length && isRangeLine(lines[i + 1])) {
+      const withRange = readLine(`${raw.includes(raws[i]) ? tidy(raw) : line} ${lines[i + 1].replace(REF_WORD, ' ').replace(/^[^\d<>≤≥]*/, ' ')}`, section).row;
+      if (withRange && (withRange.value === row.value || (withRange.corrected && withRange.suggest === row.value)) && (withRange.lo != null || withRange.hi != null)) {
+        row = withRange;
+        raw = `${raw} ${raws[i + 1]}`;
+        i++;
+      }
+    }
     rows.push({ ...row, raw, key: `r${n++}`, include: true });
   }
-  // One row per test: keep the first.
-  const seen = new Set<string>();
-  const uniq = rows.filter((r) => (seen.has(r.testId) ? false : (seen.add(r.testId), true)));
+  // One row per test: keep the first, unless a later one also read the report's range.
+  const best = new Map<string, ScanRow>();
+  for (const r of rows) {
+    const had = best.get(r.testId);
+    if (!had || (had.lo == null && had.hi == null && (r.lo != null || r.hi != null))) best.set(r.testId, r);
+  }
+  const uniq = rows.filter((r) => best.get(r.testId) === r);
+  checkDifferential(uniq);
   return { rows: uniq, date: findDate(text, opts.preferMonthFirst) };
+}
+
+/**
+ * The five white cell shares add up to about 100 %. If they do not, and one
+ * whole number divided by 10 makes them add up ("15" read for 1.5), suggest it.
+ */
+function checkDifferential(rows: ScanRow[]) {
+  const pct = rows.filter((r) => ['neutp', 'lymphp', 'monop', 'eosp', 'basop'].includes(r.testId) && r.value != null && r.unit === '%');
+  if (pct.length < 4) return;
+  const sum = pct.reduce((n, r) => n + (r.value ?? 0), 0);
+  if (Math.abs(sum - 100) <= 3) return;
+  const fits = pct.filter((r) => Number.isInteger(r.value) && r.suggest == null && Math.abs(sum - (r.value as number) * 0.9 - 100) <= 2);
+  if (fits.length === 1) fits[0].suggest = (fits[0].value as number) / 10;
 }
 
 /** Rough end of the test name in a line that has no number (qualitative results). */
@@ -440,7 +596,7 @@ function readValue(ids: string[], rest: string, section: 'urine' | 'blood' | nul
       const abs = LAB_BY_ID[PCT_TO_ABS[test.id]];
       unit = findUnit(abs, after.slice(0, 24));
       test = abs;
-    } else if (ABS_TO_PCT[test.id] && unit === undefined && (value > 15 || /^\s*%/.test(after))) {
+    } else if (ABS_TO_PCT[test.id] && unit === undefined && (value > 15 || /%/.test(after))) {
       test = LAB_BY_ID[ABS_TO_PCT[test.id]];
       unit = '%';
     } else if (PCT_TO_ABS[test.id] && !unit && /\d\s*%/.test(rest.slice(0, 12)) === false && value < 15 && /10|\/|lakh|cumm|µl|ul/i.test(after)) {
@@ -448,7 +604,7 @@ function readValue(ids: string[], rest: string, section: 'urine' | 'blood' | nul
     }
     let v = value;
     if (unit === 'lakh/mm³') {
-      v = value * 100;
+      v = Math.round(value * 100 * 1000) / 1000;
       unit = '×10³/µL';
     }
     const guessed = !unit;
@@ -474,12 +630,14 @@ function readValue(ids: string[], rest: string, section: 'urine' | 'blood' | nul
     }
     // Lost decimal points are the most common misreading ("112" for 11.2, "05" for 0.5).
     let fixed = false;
+    // Zero-padded columns ("03" with a range "01 - 06") are whole numbers, not lost decimals.
+    const padded = !!rg && /^0\d$/.test(rg[1]) && /^\d{2}$/.test(rg[2]);
     const builtIn = labLimits(test, 'unspecified');
     const conv = (x: number) => (unit ? x / Math.max(1e-9, toCanonical(test, 1, unit)) : x);
     const win: [number | undefined, number | undefined] = [builtIn.lo != null ? conv(builtIn.lo) : undefined, builtIn.hi != null ? conv(builtIn.hi) : undefined];
     const fixR = (x: number | undefined, raw: string | undefined): number | undefined => {
       if (x == null) return x;
-      if (raw && /^0\d/.test(raw)) {
+      if (raw && /^0\d/.test(raw) && !padded) {
         fixed = true;
         x = Number(`0.${raw.slice(1)}`);
       }
@@ -491,9 +649,18 @@ function readValue(ids: string[], rest: string, section: 'urine' | 'blood' | nul
     hi = fixR(hi, rg?.[2] ?? undefined);
     if (lo != null && hi != null && !(hi > lo)) lo = hi = undefined;
     const vWin: [number | undefined, number | undefined] = lo != null || hi != null ? [lo, hi] : win;
-    const zero = /^0\d/.test(numMatch[1]) ? Number(`0.${numMatch[1].slice(1)}`) : undefined;
+    const zero = /^0\d/.test(numMatch[1]) && !padded ? Number(`0.${numMatch[1].slice(1)}`) : undefined;
     const fit = fitDecimal(zero ?? v, vWin, 5);
     const suggest = zero ?? (fit !== v ? fit : undefined);
+    // With the report's own range printed beside it, a 3-digit "401" next to
+    // "40 - 50" is 40.1: put the point back, and keep the number as read.
+    if (
+      suggest != null &&
+      lo != null &&
+      hi != null &&
+      ((/^\d{3,}$/.test(numMatch[1]) && suggest >= lo * 0.75 && suggest <= hi * 1.33) || (/^\d{2}$/.test(numMatch[1]) && v > hi * 3 && suggest >= lo && suggest <= hi))
+    )
+      return { testId: test.id, value: suggest, unit, lo, hi, unitGuessed: guessed, fixed, suggest: v, corrected: true };
     return { testId: test.id, value: v, unit, lo, hi, unitGuessed: guessed, fixed, suggest };
   }
   return null;
