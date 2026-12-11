@@ -3,6 +3,7 @@ import { useApp } from '../store/AppContext';
 import { useI18n, type TKey } from '../i18n';
 import { LAB_BY_ID, LAB_CATEGORIES, LAB_TESTS, labName, labUnits, toCanonical, type LabTest } from '../reference/labs';
 import { OCR_LANG, parseReport, type ScanRow } from '../ocr/parse';
+import { readImages } from '../ocr/read';
 import { fromLocalInput, toLocalInput } from '../utils';
 import { DateTimeField, Modal, toast } from './UI';
 import { entriesToReadings, LabValueInput, type LabEntry } from './LabTests';
@@ -20,25 +21,6 @@ const OCR_LANGS: { code: string; label: string }[] = [
   { code: 'hin', label: 'हिन्दी' },
   { code: 'ara', label: 'العربية' },
 ];
-
-/** Shrinks big phone photos and makes them grey, which reads faster and often better. */
-async function prepareImage(file: File): Promise<HTMLCanvasElement | File> {
-  try {
-    const bmp = await createImageBitmap(file);
-    const max = 2400;
-    const s = Math.min(1, max / Math.max(bmp.width, bmp.height));
-    const c = document.createElement('canvas');
-    c.width = Math.round(bmp.width * s);
-    c.height = Math.round(bmp.height * s);
-    const g = c.getContext('2d');
-    if (!g) return file;
-    g.filter = 'grayscale(1) contrast(1.15)';
-    g.drawImage(bmp, 0, 0, c.width, c.height);
-    return c;
-  } catch {
-    return file;
-  }
-}
 
 type Step = 'pick' | 'reading' | 'review';
 
@@ -67,27 +49,10 @@ export function ScanReportModal({ onClose }: { onClose: () => void }) {
     setProgress(0);
     setPreview([...files].map((f) => URL.createObjectURL(f)));
     try {
-      const { createWorker } = await import('tesseract.js');
-      const base = new URL(`${import.meta.env.BASE_URL}ocr/`, window.location.href).href;
-      let page = 0;
-      const worker = await createWorker(langs, 1, {
-        workerPath: `${base}worker.min.js`,
-        corePath: base,
-        langPath: `${base}lang`,
-        logger: (m) => {
-          setStatus(m.status);
-          if (m.status === 'recognizing text') setProgress((page + m.progress) / files.length);
-        },
+      const all = await readImages([...files], langs, (st, p) => {
+        setStatus(st);
+        if (st === 'recognizing text') setProgress(p);
       });
-      await worker.setParameters({ tessedit_pageseg_mode: '6' as never, preserve_interword_spaces: '1' });
-      let all = '';
-      for (const f of [...files]) {
-        const img = await prepareImage(f);
-        const { data } = await worker.recognize(img);
-        all += data.text + '\n';
-        page++;
-      }
-      await worker.terminate();
       setText(all);
       const res = parseReport(all);
       setRows(res.rows);
@@ -130,7 +95,7 @@ export function ScanReportModal({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      title={t('scan.title')}
+      title={`${t('scan.title')} · ${t('scan.beta')}`}
       onClose={onClose}
       wide
       footer={
@@ -153,6 +118,10 @@ export function ScanReportModal({ onClose }: { onClose: () => void }) {
       {step === 'pick' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <p style={{ margin: 0 }}>{t('scan.intro')}</p>
+          <div className="notice warn" role="note">
+            <IconAlert size={18} />
+            <div>{t('scan.betaNote')}</div>
+          </div>
           <div className="notice" role="note">
             <IconAlert size={18} />
             <div>{t('scan.privacy')}</div>
@@ -278,7 +247,15 @@ function ScanRowEditor({ row, onChange, onRemove }: { row: ScanRow; onChange: (p
             )}
           </div>
         )}
-        {test && numeric && row.suggest != null && row.suggest !== row.value && (
+        {test && numeric && row.corrected && row.suggest != null && row.suggest !== row.value && (
+          <span className="scan-warn">
+            {t('scan.corrected', { read: String(row.suggest), v: String(row.value) })}{' '}
+            <button type="button" className="btn sm" onClick={() => onChange({ value: row.suggest, corrected: false, suggest: undefined })}>
+              {t('scan.useValue', { v: String(row.suggest) })}
+            </button>
+          </span>
+        )}
+        {test && numeric && !row.corrected && row.suggest != null && row.suggest !== row.value && (
           <span className="scan-warn">
             {t('scan.suggest', { v: String(row.suggest) })}{' '}
             <button type="button" className="btn sm" onClick={() => onChange({ value: row.suggest })}>

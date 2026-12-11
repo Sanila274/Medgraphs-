@@ -676,7 +676,7 @@ export function LabTestsPage() {
         action={
           <div className="row">
             <button className="btn" onClick={() => setScanning(true)}>
-              <IconCamera size={16} /> {t('scan.button')}
+              <IconCamera size={16} /> {t('scan.button')} <span className="pill beta">{t('scan.beta')}</span>
             </button>
             <button className="btn primary" onClick={() => setAdding(true)}>
               <IconPlus size={16} /> {t('labs.addResult')}
@@ -766,7 +766,7 @@ export function LabTestsPage() {
             action={
               <div className="row" style={{ justifyContent: 'center' }}>
                 <button className="btn" onClick={() => setScanning(true)}>
-                  <IconCamera size={16} /> {t('scan.button')}
+                  <IconCamera size={16} /> {t('scan.button')} <span className="pill beta">{t('scan.beta')}</span>
                 </button>
                 <button className="btn primary" onClick={() => setAdding(true)}>
                   <IconPlus size={16} /> {t('labs.addResult')}
