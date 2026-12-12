@@ -42,6 +42,12 @@ import { LAB_CATEGORIES } from './reference/labs';
 import { LockGate } from './components/Lock';
 import { ReminderRunner } from './components/Reminders';
 import { UPDATE_EVENT } from './pwa';
+import { IconCalendar, IconRun, IconWatch } from './components/IconsMore';
+import { LifestylePage } from './components/Lifestyle';
+import { CarePage } from './components/Care';
+import { ImportHealthPage } from './components/ImportHealth';
+import { EventReminderRunner } from './components/EventReminders';
+import { ShortcutAdd } from './components/Shortcuts';
 import { deviceTimeZone } from './utils';
 
 type Page =
@@ -60,7 +66,10 @@ type Page =
   | 'past'
   | 'reference'
   | 'settings'
-  | 'about';
+  | 'about'
+  | 'lifestyle'
+  | 'care'
+  | 'import';
 
 interface NavItem {
   id: Page;
@@ -88,6 +97,8 @@ export const NAV_GROUPS: { key: TKey; items: NavItem[] }[] = [
       { id: 'labTests', key: 'nav.labTests', icon: <IconTestTube /> },
       { id: 'medications', key: 'nav.medications', icon: <IconPill /> },
       { id: 'mood', key: 'nav.mood', icon: <IconSmile /> },
+      { id: 'lifestyle', key: 'nav.lifestyle', icon: <IconRun /> },
+      { id: 'care', key: 'nav.care', icon: <IconCalendar /> },
     ],
   },
   {
@@ -95,6 +106,7 @@ export const NAV_GROUPS: { key: TKey; items: NavItem[] }[] = [
     items: [
       { id: 'past', key: 'nav.past', icon: <IconHistory /> },
       { id: 'reference', key: 'nav.reference', icon: <IconBook /> },
+      { id: 'import', key: 'nav.import', icon: <IconWatch /> },
     ],
   },
 ];
@@ -363,6 +375,15 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
     case 'settings':
       content = <SettingsPage key={user.profile.id} />;
       break;
+    case 'lifestyle':
+      content = <LifestylePage />;
+      break;
+    case 'care':
+      content = <CarePage />;
+      break;
+    case 'import':
+      content = <ImportHealthPage />;
+      break;
     default:
       content = <Dashboard go={go} />;
   }
@@ -417,6 +438,7 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
       </div>
       <BottomBar page={page} go={go} onScan={() => setScanning(true)} />
       {scanning && <ScanReportModal onClose={() => setScanning(false)} />}
+      <ShortcutAdd query={query} />
       <ToastHost />
     </div>
   );
@@ -461,6 +483,7 @@ function Themed() {
           <Shell resolved={resolved} />
         </LockGate>
         <ReminderRunner />
+        <EventReminderRunner />
         <UpdateBanner />
       </ThemeContext.Provider>
     </I18nProvider>

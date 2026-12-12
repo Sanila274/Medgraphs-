@@ -1,4 +1,7 @@
+import enX from './x/en';
+
 const en = {
+  ...enX,
   'app.name': 'MedAnalytics',
   'app.tagline': 'Your vitals and medications, beautifully tracked',
 

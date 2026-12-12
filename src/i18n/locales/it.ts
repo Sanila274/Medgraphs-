@@ -1,6 +1,8 @@
 import type { Dict } from './en';
+import itX from './x/it';
 
 const it: Partial<Dict> = {
+  ...itX,
   'app.tagline': 'Parametri vitali e farmaci, sempre sotto controllo',
 
   'nav.dashboard': 'Riepilogo',

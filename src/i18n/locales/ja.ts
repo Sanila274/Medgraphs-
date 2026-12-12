@@ -1,6 +1,8 @@
 import type { Dict } from './en';
+import jaX from './x/ja';
 
 const ja: Partial<Dict> = {
+  ...jaX,
   'app.tagline': 'バイタルとお薬を、わかりやすく記録',
 
   'nav.dashboard': 'ダッシュボード',

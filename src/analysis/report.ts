@@ -1,3 +1,4 @@
+import { dailySeries } from '../store/lifestyle';
 import type { BloodSugarReading, GlucoseContext, Medication, Regimen, UserData } from '../store/types';
 import { dailyDose, regimenAt, slotsForDay, sortedRegimens } from '../store/medication';
 import { addDays, bmiFrom, kgTo, mgdlTo, startOfDay, tempTo } from '../utils';
@@ -5,13 +6,29 @@ import type { GlucoseUnit, WeightUnit } from '../store/types';
 import { LAB_BY_ID, QUAL_OPTIONS, fromCanonical, labUnits, type LabTest } from '../reference/labs';
 import { pearson, summarize, welch, type Comparison, type Correlation, type Summary } from './stats';
 
-export type BaseMetric = 'sys' | 'dia' | 'hr' | 'pulse' | 'spo2' | 'temp' | 'bs' | 'weight' | 'bmi' | 'mood' | 'severity' | 'symptomCount';
+export type BaseMetric =
+  | 'sys'
+  | 'dia'
+  | 'hr'
+  | 'pulse'
+  | 'spo2'
+  | 'temp'
+  | 'bs'
+  | 'weight'
+  | 'bmi'
+  | 'mood'
+  | 'severity'
+  | 'symptomCount'
+  | LifeMetric;
+/** Daily totals from Food & activity (one point per day). */
+export type LifeMetric = 'steps' | 'activityMin' | 'kcalBurned' | 'sleep' | 'carbs' | 'kcalIn';
+export const LIFE_METRICS: LifeMetric[] = ['steps', 'activityMin', 'kcalBurned', 'sleep', 'carbs', 'kcalIn'];
 /**
  * Any catalog lab test can be analysed too, as `lab:<test id>`, and any symptom as
  * `sym:<symptom>` (1 when it was recorded in a symptoms & mood entry, 0 when not).
  */
 export type MetricKey = BaseMetric | `lab:${string}` | `sym:${string}`;
-export const METRICS: BaseMetric[] = ['sys', 'dia', 'hr', 'pulse', 'spo2', 'temp', 'bs', 'weight', 'bmi', 'mood', 'severity', 'symptomCount'];
+export const METRICS: BaseMetric[] = ['sys', 'dia', 'hr', 'pulse', 'spo2', 'temp', 'bs', 'weight', 'bmi', 'mood', 'severity', 'symptomCount', ...LIFE_METRICS];
 
 export const isSymMetric = (k: MetricKey): k is `sym:${string}` => k.startsWith('sym:');
 
@@ -81,10 +98,22 @@ export function metricUnit(key: MetricKey, o: MetricOptions): string {
       return 'n';
     case 'bmi':
       return 'kg/m²';
+    case 'steps':
+      return 'steps';
+    case 'activityMin':
+      return 'min';
+    case 'kcalBurned':
+    case 'kcalIn':
+      return 'kcal';
+    case 'sleep':
+      return 'h';
+    case 'carbs':
+      return 'g';
   }
 }
 
 export function metricSeries(user: UserData, key: MetricKey, o: MetricOptions): MetricPoint[] {
+  if ((LIFE_METRICS as string[]).includes(key)) return dailySeries(user.readings, key as LifeMetric).map((p) => ({ t: p.t, v: p.v }));
   const out: MetricPoint[] = [];
   const lab = labMetricTest(key);
   const lu = labMetricUnit(key, o);

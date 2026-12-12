@@ -1,3 +1,4 @@
+import { RefillPanel } from './Refill';
 import { useMemo, useState } from 'react';
 import { useApp, useUser } from '../store/AppContext';
 import type { DoseLog, DoseUnit, Frequency, Medication, Regimen } from '../store/types';
@@ -863,6 +864,7 @@ function MedicationCard({ med }: { med: Medication }) {
           )}
         </div>
       </div>
+      {!med.stoppedAt && <RefillPanel med={med} />}
       <div className="row" style={{ marginTop: 14, gap: 8 }}>
         {!med.stoppedAt && (
           <>

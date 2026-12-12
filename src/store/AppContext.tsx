@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AppState, DashCard, DoseLog, HealthNote, Medication, NewReading, Profile, Reading, Regimen, Settings, UserData } from './types';
 import { migrateState, migrateUser } from './migrate';
 import { nowIso, uid } from '../utils';
+import { VAULT_KEY, addBioWrap, createVault, dropBioWrap, openWithPin, openWithSecret, readVault, seal, type OpenVault, type VaultFile } from './vault';
 
-const STORAGE_KEY = 'medanalytics:v1';
+export const STORAGE_KEY = 'medanalytics:v1';
 
 function detectLanguage(): string {
   const nav = (typeof navigator !== 'undefined' && navigator.language) || 'en';
@@ -26,7 +27,15 @@ const defaultState = (): AppState => ({
   users: {},
 });
 
+/** While the data is encrypted and not yet unlocked, only the public settings are known. */
+function sealedState(f: VaultFile): AppState {
+  const d = defaultState();
+  return { ...d, settings: { ...d.settings, theme: f.pub.theme, language: f.pub.language, textSize: f.pub.textSize, lock: { ...f.pub.lock, encrypted: true } } };
+}
+
 function load(): AppState {
+  const vault = readVault();
+  if (vault) return sealedState(vault);
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaultState();
@@ -44,6 +53,22 @@ interface Ctx {
   settings: Settings;
   user: UserData | null;
   setSettings: (patch: Partial<Settings>) => void;
+  /** The encrypted file, while the data has not been unlocked yet. */
+  sealed: VaultFile | null;
+  /** Unlocks encrypted data with the PIN. Resolves false when the PIN is wrong. */
+  unlockWithPin: (pin: string) => Promise<boolean>;
+  /** Unlocks encrypted data with a Face ID / fingerprint secret. */
+  unlockWithSecret: (secret: ArrayBuffer) => Promise<boolean>;
+  /** Starts encrypting saved data with this PIN. */
+  enableEncryption: (pin: string) => Promise<void>;
+  /** Saves data unencrypted again. */
+  disableEncryption: () => void;
+  /** Lets Face ID / fingerprint open the encrypted data (or stops it, with null). */
+  setBioSecret: (secret: ArrayBuffer | null, prfSalt?: Uint8Array) => Promise<void>;
+  /** Changes the active person's data (used by goals, appointments, vaccines, refills…). */
+  editUser: (fn: (u: UserData) => UserData) => void;
+  /** Replaces everything (all people and settings), e.g. from a backup file. */
+  replaceAll: (s: AppState) => void;
   createProfile: (p: Omit<Profile, 'id' | 'createdAt'>, dashboard?: DashCard[]) => void;
   updateProfile: (patch: Partial<Profile>) => void;
   switchUser: (id: string | null) => void;
@@ -74,22 +99,53 @@ const AppContext = createContext<Ctx | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AppState>(load);
+  const [sealed, setSealed] = useState<VaultFile | null>(() => readVault());
+  /** The unlocked data key, kept only in memory. */
+  const vault = useRef<OpenVault | null>(null);
+  const writeSeq = useRef(0);
+  const [vaultTick, setVaultTick] = useState(0);
 
-  // Persist on every change.
+  // Persist on every change: encrypted when a vault is open, never while still sealed.
   useEffect(() => {
+    if (sealed) return;
+    const seq = ++writeSeq.current;
+    const v = vault.current;
+    if (v) {
+      seal(state, v)
+        .then((file) => {
+          if (seq !== writeSeq.current) return;
+          localStorage.setItem(VAULT_KEY, JSON.stringify(file));
+          localStorage.removeItem(STORAGE_KEY);
+        })
+        .catch(() => {
+          /* storage full or unavailable */
+        });
+      return;
+    }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.removeItem(VAULT_KEY);
     } catch {
       /* storage full or unavailable */
     }
-  }, [state]);
+  }, [state, sealed, vaultTick]);
 
   // Real-time sync between tabs / windows on the same device.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY && e.newValue) {
+      if (e.key === STORAGE_KEY && e.newValue && !vault.current) {
         try {
           setState(migrateState(JSON.parse(e.newValue)));
+        } catch {
+          /* ignore */
+        }
+      }
+      if (e.key === VAULT_KEY && e.newValue && vault.current) {
+        const v = vault.current;
+        try {
+          const f = JSON.parse(e.newValue) as VaultFile;
+          if (f.pinWrap.ct !== v.meta.pinWrap.ct) return;
+          import('./vault').then(({ decryptJson }) => decryptJson<AppState>(f.data, v.key)).then((s) => setState(migrateState(s)), () => undefined);
         } catch {
           /* ignore */
         }
@@ -111,11 +167,55 @@ export function AppProvider({ children }: { children: ReactNode }) {
     const mapMed = (id: string, fn: (m: Medication) => Medication) =>
       updateUser((u) => ({ ...u, medications: u.medications.map((m) => (m.id === id ? fn(m) : m)) }));
 
+    const opened = (st: AppState, v: OpenVault) => {
+      vault.current = v;
+      const m = migrateState({ ...defaultState(), ...st, settings: { ...defaultState().settings, ...st.settings } });
+      setState(m);
+      setSealed(null);
+    };
     return {
       state,
       settings: state.settings,
       user,
+      sealed,
       setSettings: (patch) => setState((s) => ({ ...s, settings: { ...s.settings, ...patch } })),
+      unlockWithPin: async (pin) => {
+        if (!sealed) return false;
+        try {
+          const r = await openWithPin(sealed, pin);
+          opened(r.state, r.vault);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      unlockWithSecret: async (secret) => {
+        if (!sealed?.bioWrap) return false;
+        try {
+          const r = await openWithSecret(sealed, secret);
+          opened(r.state, r.vault);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      enableEncryption: async (pin) => {
+        vault.current = await createVault(pin);
+        setState((s) => ({ ...s, settings: { ...s.settings, lock: { ...s.settings.lock, encrypted: true } } }));
+        setVaultTick((n) => n + 1);
+      },
+      disableEncryption: () => {
+        vault.current = null;
+        setState((s) => ({ ...s, settings: { ...s.settings, lock: { ...s.settings.lock, encrypted: false } } }));
+        setVaultTick((n) => n + 1);
+      },
+      setBioSecret: async (secret, prfSalt) => {
+        if (!vault.current) return;
+        vault.current = secret && prfSalt ? await addBioWrap(vault.current, secret, prfSalt) : dropBioWrap(vault.current);
+        setVaultTick((n) => n + 1);
+      },
+      editUser: updateUser,
+      replaceAll: (s) => setState(migrateState({ ...defaultState(), ...s, settings: { ...defaultState().settings, ...s.settings, lock: state.settings.lock } })),
       createProfile: (p, dashboard) =>
         setState((s) => {
           const id = uid();
@@ -186,7 +286,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateNote: (n) => updateUser((u) => ({ ...u, notes: (u.notes ?? []).map((x) => (x.id === n.id ? n : x)) })),
       deleteNote: (id) => updateUser((u) => ({ ...u, notes: (u.notes ?? []).filter((x) => x.id !== id) })),
     };
-  }, [state, updateUser]);
+  }, [state, sealed, updateUser]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

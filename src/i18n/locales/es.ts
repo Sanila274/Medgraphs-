@@ -1,6 +1,8 @@
 import type { Dict } from './en';
+import esX from './x/es';
 
 const es: Partial<Dict> = {
+  ...esX,
   'app.tagline': 'Tus constantes y medicamentos, bien controlados',
 
   'nav.dashboard': 'Panel',

@@ -1,6 +1,8 @@
 import type { Dict } from './en';
+import deX from './x/de';
 
 const de: Partial<Dict> = {
+  ...deX,
   'app.tagline': 'Vitalwerte und Medikamente übersichtlich im Blick',
 
   'nav.dashboard': 'Übersicht',

@@ -273,6 +273,9 @@ const TARGET_LABEL: Record<Target, TKey> = {
   temperature: 'nav.temperature',
   mood: 'nav.mood',
   medications: 'nav.medications',
+  activity: 'nav.lifestyle',
+  meal: 'nav.lifestyle',
+  sleep: 'nav.lifestyle',
 };
 const TARGET_PAGE: Record<Target, string> = {
   lab: 'labTests',
@@ -285,6 +288,9 @@ const TARGET_PAGE: Record<Target, string> = {
   temperature: 'temperature',
   mood: 'mood',
   medications: 'medications',
+  activity: 'lifestyle',
+  meal: 'lifestyle',
+  sleep: 'lifestyle',
 };
 const NOTE_ICON: Record<NoteType, React.ReactNode> = {
   test: <IconTestTube size={16} />,

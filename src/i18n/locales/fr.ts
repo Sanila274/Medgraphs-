@@ -1,6 +1,8 @@
 import type { Dict } from './en';
+import frX from './x/fr';
 
 const fr: Partial<Dict> = {
+  ...frX,
   'app.tagline': 'Vos constantes et vos médicaments, suivis avec soin',
 
   'nav.dashboard': 'Tableau de bord',

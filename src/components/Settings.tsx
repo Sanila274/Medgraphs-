@@ -3,6 +3,7 @@ import { useApp, useUser } from '../store/AppContext';
 import type { GlucoseUnit, HeightUnit, TempUnit, TextSize, Theme, UserData, WeightUnit } from '../store/types';
 import { RemindersCard } from './Reminders';
 import { LockCard } from './Lock';
+import { BackupCard } from './Backup';
 import { sampleData } from '../store/sample';
 import { useI18n } from '../i18n';
 import { deviceTimeZone, downloadFile, localDateKey, round } from '../utils';
@@ -189,6 +190,9 @@ export function SettingsPage() {
         </div>
         <div id="lock" className="focus-wrap">
           <LockCard />
+        </div>
+        <div className="focus-wrap">
+          <BackupCard />
         </div>
 
         <div className="card">

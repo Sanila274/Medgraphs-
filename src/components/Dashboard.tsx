@@ -1,3 +1,4 @@
+import { DashNotes, ExtraCard } from './DashExtras';
 import { latestLabFlags, useLabFormat, classifyLabReading } from './LabTests';
 import { LAB_BY_ID, fromCanonical, labName, labUnits, searchLabs } from '../reference/labs';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -50,6 +51,8 @@ export const BASE_CARDS = [
   'labFlags',
   'medications',
   'todayMeds',
+  'lifestyle',
+  'care',
 ] as const;
 export type BaseCard = (typeof BASE_CARDS)[number];
 
@@ -66,6 +69,8 @@ export const CARD_LABEL: Record<BaseCard, TKey> = {
   labFlags: 'dash.card.labFlags',
   medications: 'nav.medications',
   todayMeds: 'dash.todayMeds',
+  lifestyle: 'nav.lifestyle',
+  care: 'nav.care',
 };
 
 /** Things a person can choose to track when they set up (onboarding), and the cards each one adds. */
@@ -417,7 +422,7 @@ function Card({ id, go }: { id: DashCard; go: (page: string) => void }) {
         </div>
       );
   }
-  return null;
+  return <ExtraCard id={id} go={go} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -550,6 +555,8 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
           ))}
         </div>
       </div>
+
+      {!editing && <DashNotes go={go} />}
 
       {editing && <div className="notice">{t('dash.editHint')}</div>}
 

@@ -1,6 +1,8 @@
 import type { Dict } from './en';
+import hiX from './x/hi';
 
 const hi: Partial<Dict> = {
+  ...hiX,
   'app.tagline': 'आपके वाइटल्स और दवाइयाँ, आसानी से ट्रैक',
 
   'nav.dashboard': 'डैशबोर्ड',
