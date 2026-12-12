@@ -664,6 +664,8 @@ const es: Partial<Dict> = {
   'scan.fixedRange': 'Se corrigió el rango por una coma decimal perdida. Compruébalo con el informe.',
   'scan.beta': 'Beta',
   'scan.betaNote': 'Beta: la lectura de informes aún se está mejorando y puede equivocarse. Los PDF y las capturas se leen mejor. Revisa siempre cada fila antes de guardar.',
+  'scan.pdfBestTitle': 'Consejo: los PDF funcionan mejor',
+  'scan.pdfBest': 'Pide a tu laboratorio el informe en PDF y sube ese archivo. La app lee el propio texto del PDF, así que los nombres de las pruebas y los números salen exactos. Las capturas y fotos también funcionan, pero pueden tener errores.',
   'scan.corrected': 'Se leyó {read}; se cambió a {v} porque parecía faltar un punto decimal. Compruébelo en el informe.',
   'scan.howTitle': 'Cómo subirlo',
   'scan.how1': '¿Tienes el PDF del laboratorio? Elige el propio archivo: se lee mejor.',

@@ -664,6 +664,8 @@ const pt: Partial<Dict> = {
   'scan.fixedRange': 'A faixa foi corrigida por falta de vírgula decimal. Confira com o laudo.',
   'scan.beta': 'Beta',
   'scan.betaNote': 'Beta: a leitura de laudos ainda está sendo melhorada e pode errar. Arquivos PDF e capturas de tela são lidos melhor. Sempre confira cada linha antes de salvar.',
+  'scan.pdfBestTitle': 'Dica: PDFs funcionam melhor',
+  'scan.pdfBest': 'Peça ao laboratório o laudo em PDF e envie esse arquivo. O app lê o próprio texto do PDF, então nomes dos exames e números saem exatos. Capturas de tela e fotos também funcionam, mas podem ter erros.',
   'scan.corrected': 'Lido {read}; alterado para {v} porque parecia faltar um ponto decimal. Confira o relatório.',
   'scan.howTitle': 'Como enviar',
   'scan.how1': 'Tem o PDF do laboratório? Escolha o próprio arquivo: é lido melhor.',

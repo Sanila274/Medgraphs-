@@ -8,7 +8,7 @@ import { UploadHowTo } from './UploadHowTo';
 import { fromLocalInput, toLocalInput } from '../utils';
 import { DateTimeField, Modal, toast } from './UI';
 import { entriesToReadings, LabValueInput, type LabEntry } from './LabTests';
-import { IconAlert, IconCamera, IconPlus, IconTrash, IconUpload } from './Icons';
+import { IconAlert, IconCamera, IconInfo, IconPlus, IconTrash, IconUpload } from './Icons';
 
 const OCR_LANGS: { code: string; label: string }[] = [
   { code: 'eng', label: 'English' },
@@ -141,6 +141,13 @@ export function ScanReportModal({ onClose }: { onClose: () => void }) {
     >
       {step === 'pick' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="notice tip" role="note">
+            <IconInfo size={18} />
+            <div>
+              <b>{t('scan.pdfBestTitle')}</b>
+              <div>{t('scan.pdfBest')}</div>
+            </div>
+          </div>
           <p style={{ margin: 0 }}>{t('scan.intro')}</p>
           <UploadHowTo />
           <div className="notice warn" role="note">

@@ -664,6 +664,8 @@ const de: Partial<Dict> = {
   'scan.fixedRange': 'Der Bereich wurde wegen eines fehlenden Kommas korrigiert. Bitte mit dem Befund vergleichen.',
   'scan.beta': 'Beta',
   'scan.betaNote': 'Beta: Das Lesen von Befunden wird noch verbessert und kann Fehler machen. PDF-Dateien und Screenshots werden am besten gelesen. Prüfen Sie vor dem Speichern immer jede Zeile.',
+  'scan.pdfBestTitle': 'Tipp: PDFs funktionieren am besten',
+  'scan.pdfBest': 'Bitten Sie Ihr Labor um den Befund als PDF und laden Sie diese Datei hoch. Die App liest den Text der PDF direkt, daher kommen Testnamen und Werte exakt an. Screenshots und Fotos gehen auch, können aber Fehler enthalten.',
   'scan.corrected': 'Gelesen: {read}; in {v} geändert, weil ein Dezimalpunkt zu fehlen schien. Bitte mit dem Befund vergleichen.',
   'scan.howTitle': 'So laden Sie hoch',
   'scan.how1': 'PDF vom Labor vorhanden? Wählen Sie die Datei selbst: Sie wird am besten gelesen.',

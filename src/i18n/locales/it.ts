@@ -664,6 +664,8 @@ const it: Partial<Dict> = {
   'scan.fixedRange': 'L\'intervallo è stato corretto per una virgola mancante. Controllalo sul referto.',
   'scan.beta': 'Beta',
   'scan.betaNote': 'Beta: la lettura dei referti è ancora in miglioramento e può sbagliare. PDF e screenshot si leggono meglio. Controlla sempre ogni riga prima di salvare.',
+  'scan.pdfBestTitle': 'Consiglio: i PDF funzionano meglio',
+  'scan.pdfBest': 'Chiedi al laboratorio il referto in PDF e carica quel file. L’app legge il testo del PDF, quindi nomi degli esami e numeri risultano esatti. Anche screenshot e foto funzionano, ma possono contenere errori.',
   'scan.corrected': 'Letto {read}; cambiato in {v} perché sembrava mancare il punto decimale. Controlla il referto.',
   'scan.howTitle': 'Come caricare',
   'scan.how1': 'Hai il PDF del laboratorio? Scegli il file stesso: si legge meglio.',
