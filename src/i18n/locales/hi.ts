@@ -1,6 +1,8 @@
 import type { Dict } from './en';
+import { CARD } from './card';
 
 const hi: Partial<Dict> = {
+  ...CARD.hi,
   'app.tagline': 'आपके वाइटल्स और दवाइयाँ, आसानी से ट्रैक',
 
   'nav.dashboard': 'डैशबोर्ड',

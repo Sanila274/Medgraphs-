@@ -42,6 +42,7 @@ import { MoodPage, Spo2Page, TemperaturePage } from './components/MorePages';
 import { ScanReportModal } from './components/ScanReport';
 import { LAB_CATEGORIES } from './reference/labs';
 import { LockGate } from './components/Lock';
+import { CardQuickButton, IconMedCard, MedicalCardPage } from './components/MedicalCard';
 import { CalendarPage } from './components/Calendar';
 import { SummaryPage } from './components/Summary';
 import { Tour } from './components/Tour';
@@ -63,6 +64,7 @@ type Page =
   | 'medications'
   | 'analysis'
   | 'past'
+  | 'card'
   | 'reference'
   | 'settings'
   | 'about'
@@ -100,6 +102,7 @@ export const NAV_GROUPS: { key: TKey; items: NavItem[] }[] = [
   {
     key: 'nav.group.records',
     items: [
+      { id: 'card', key: 'nav.card', icon: <IconMedCard /> },
       { id: 'calendar', key: 'nav.calendar', icon: <IconCalendar /> },
       { id: 'summary', key: 'nav.summary', icon: <IconDoctor /> },
       { id: 'past', key: 'nav.past', icon: <IconHistory /> },
@@ -183,7 +186,7 @@ function Brand() {
 }
 
 /** Sections shown in simple mode: only the essentials. */
-const SIMPLE_PAGES: Page[] = ['bloodPressure', 'heartRate', 'bloodSugar', 'weight', 'medications', 'calendar', 'summary'];
+const SIMPLE_PAGES: Page[] = ['bloodPressure', 'heartRate', 'bloodSugar', 'weight', 'medications', 'calendar', 'summary', 'card'];
 
 /** Every section, grouped; Lab tests can open to show its groups of tests. */
 function SectionNav({ page, query, go }: { page: Page; query: string; go: (p: string) => void }) {
@@ -400,6 +403,9 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
     case 'past':
       content = <PastRecordsPage />;
       break;
+    case 'card':
+      content = <MedicalCardPage />;
+      break;
     case 'reference':
       content = <ReferencePage />;
       break;
@@ -450,6 +456,7 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
           <div className="hide-mobile">
             <LanguageSelect compact />
           </div>
+          <CardQuickButton />
           <ThemeToggle resolved={resolved} />
           <PersonSwitcher
             onAdd={() => {

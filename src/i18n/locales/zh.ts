@@ -1,6 +1,8 @@
 import type { Dict } from './en';
+import { CARD } from './card';
 
 const zh: Partial<Dict> = {
+  ...CARD.zh,
   'app.tagline': '轻松追踪您的生命体征与用药',
 
   'nav.dashboard': '概览',

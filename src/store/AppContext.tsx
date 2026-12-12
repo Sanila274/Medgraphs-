@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { AppState, DashCard, DoseLog, HealthNote, Medication, NewReading, Profile, Reading, Regimen, Settings, UserData } from './types';
+import type { MedicalCard } from './card';
 import { migrateState, migrateUser } from './migrate';
 import { nowIso, uid } from '../utils';
 import { offerUndo } from '../components/UI';
@@ -69,6 +70,8 @@ interface Ctx {
   addNote: (n: Omit<HealthNote, 'id' | 'createdAt'>) => string;
   updateNote: (n: HealthNote) => void;
   deleteNote: (id: string) => void;
+  /** Saves the emergency medical card. */
+  setCard: (card: MedicalCard) => void;
 }
 
 const AppContext = createContext<Ctx | null>(null);
@@ -201,6 +204,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       updateNote: (n) => saved((u) => ({ ...u, notes: (u.notes ?? []).map((x) => (x.id === n.id ? n : x)) })),
       deleteNote: (id) => removed((u) => ({ ...u, notes: (u.notes ?? []).filter((x) => x.id !== id) })),
+      setCard: (card) => saved((u) => ({ ...u, card: { ...card, updatedAt: nowIso() } })),
     };
   }, [state, updateUser]);
 

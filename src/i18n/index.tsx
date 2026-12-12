@@ -48,13 +48,15 @@ interface I18nCtx {
 
 const Ctx = createContext<I18nCtx | null>(null);
 
-export function I18nProvider({ code, children }: { code: string; children: ReactNode }) {
+/** `nested` shows one part of the page in another language without changing the page's own language. */
+export function I18nProvider({ code, children, nested }: { code: string; children: ReactNode; nested?: boolean }) {
   const lang = LANGUAGES.find((l) => l.code === code) ?? LANGUAGES[0];
 
   useEffect(() => {
+    if (nested) return;
     document.documentElement.lang = lang.locale;
     document.documentElement.dir = lang.dir;
-  }, [lang]);
+  }, [lang, nested]);
 
   const value = useMemo<I18nCtx>(() => {
     const t: TFn = (key, vars) => {

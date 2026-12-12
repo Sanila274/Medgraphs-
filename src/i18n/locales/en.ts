@@ -1,4 +1,7 @@
+import { CARD } from './card';
+
 const en = {
+  ...CARD.en,
   'app.name': 'MedAnalytics',
   'app.tagline': 'Your vitals and medications, beautifully tracked',
 

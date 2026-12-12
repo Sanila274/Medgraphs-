@@ -1,6 +1,8 @@
 import type { Dict } from './en';
+import { CARD } from './card';
 
 const pt: Partial<Dict> = {
+  ...CARD.pt,
   'app.tagline': 'Seus sinais vitais e medicamentos, bem acompanhados',
 
   'nav.dashboard': 'Painel',

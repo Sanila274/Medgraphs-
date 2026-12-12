@@ -1,3 +1,5 @@
+import type { MedicalCard } from './card';
+
 // Core data model for MedAnalytics. Everything is stored in canonical units:
 // weight in kg, height in cm, blood glucose in mg/dL, timestamps as ISO strings
 // produced from the device clock (so they carry the phone's local time zone offset).
@@ -278,6 +280,8 @@ export interface UserData {
   dashboard?: DashCard[];
   /** Past-records notes. */
   notes?: HealthNote[];
+  /** Emergency medical card (see store/card.ts). */
+  card?: MedicalCard;
 }
 
 export interface AppState {
