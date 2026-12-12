@@ -1,5 +1,5 @@
-// English text for goals, food & activity, appointments & vaccines, caregiver
-// sharing, health-app import, refills, trend notes, encryption and backup.
+// English text for food & activity, appointments & vaccines, health-app
+// import, refills, trend notes, encryption, backup and the About page.
 // Kept in its own file and spread into ../en.ts.
 const enX = {
   'nav.lifestyle': 'Food & activity',
@@ -137,7 +137,6 @@ const enX = {
   'life.afterMeal': "{h} h later: blood sugar {v}",
   'imp.from': "From {app}",
   'life.m.steps': "Steps a day",
-  'life.u.steps': "steps/day",
   'refill.title': "Supply and refills",
   'refill.notTracked': "Supply not tracked",
   'refill.track': "Track supply",
@@ -279,6 +278,30 @@ const enX = {
   'trend.adherence': "{n} of {of} doses were marked as missed this week.",
   'trend.stepsUp': "You walked {v}% more this week than last week. 👏",
   'an.showEvents': "Show appointments and vaccines on the charts",
+  'about.can.lifestyle': "Log food, exercise, steps and sleep, and see them day by day next to your readings.",
+  'about.can.refill': "Count down your medicine supply and warn you before it runs out.",
+  'about.can.care': "Keep appointments and vaccines, with reminders and calendar files.",
+  'about.can.import': "Import readings from Apple Health, Samsung Health or Google Fit export files.",
+  'about.can.trends': "Point out trends worth a look on the dashboard, such as a rising blood pressure.",
+  'about.can.encrypt': "Encrypt your saved data with your PIN, so nobody can read it without the PIN.",
+  'about.can.backup': "Make a backup file (with an optional password) and restore it on any device.",
+  'about.can.shortcuts': "Long-press the app icon to add blood pressure, weight or blood sugar straight away.",
+  'about.step.trends.title': "Check \"Worth a look\"",
+  'about.step.trends.body': "The dashboard shows short notes when something in your readings changes, an appointment is near, a vaccine is due or a medicine is running low. They are statistics only: talk to your doctor about them. Tap × to hide one.",
+  'about.step.lifestyle.title': "Log food, activity and sleep",
+  'about.step.lifestyle.body': "Open Food & activity from the ☰ menu. Tap Food, Activity or Sleep to add one. \"Your days\" shows them next to your readings, so you can see, for example, your blood sugar after a meal.",
+  'about.step.refill.title': "Track your medicine supply",
+  'about.step.refill.body': "On a medicine, tap Track supply and enter how many you have. The app counts down each dose and reminds you a few days before you run out. Tap Refilled when you get more.",
+  'about.step.import.title': "Import from your health app",
+  'about.step.import.body': "Open Import from health apps from the ☰ menu and follow the steps for Apple Health, Samsung Health or Google Fit. You'll see everything before it's saved, and nothing leaves your device.",
+  'about.step.care.title': "Add appointments and vaccines",
+  'about.step.care.body': "Open Appointments & vaccines from the ☰ menu. Add a visit with a reminder, or a vaccine with its next dose. Tap the calendar button to put it in your phone's calendar.",
+  'about.step.shortcuts.title': "Use the app icon shortcuts",
+  'about.step.shortcuts.body': "After installing, long-press the MedAnalytics icon (Android, and Windows / Mac Chrome) to jump straight to Add blood pressure, Add weight, Add blood sugar, the medical card or today's medicines.",
+  'about.step.encrypt.title': "Encrypt your data",
+  'about.step.encrypt.body': "When you set a PIN, keep \"Also encrypt my saved data\" ticked. Then your records can't be read without the PIN. If you forget the PIN, nobody can recover them, so make a backup file too.",
+  'about.step.backup.title': "Make a backup file",
+  'about.step.backup.body': "In Settings, tap Back up everything and keep the file somewhere safe (add a password if you like). On a new phone, tap Restore from a backup and pick the file.",
 };
 
 export default enX;

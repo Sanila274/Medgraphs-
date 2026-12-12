@@ -72,7 +72,7 @@ export function BackupCard() {
   };
 
   return (
-    <div className="card" id="backup">
+    <div className="card">
       <div className="card-head">
         <h2>
           <IconDownload size={18} /> {t('backup.title')}

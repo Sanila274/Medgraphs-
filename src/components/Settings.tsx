@@ -217,7 +217,7 @@ export function SettingsPage() {
         <div id="lock" className="focus-wrap">
           <LockCard />
         </div>
-        <div className="focus-wrap">
+        <div id="backup" className="focus-wrap">
           <BackupCard />
         </div>
 
