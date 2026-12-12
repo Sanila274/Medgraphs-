@@ -2653,6 +2653,8 @@ summary.ix-head {
 .suggest li:hover,
 .suggest li.active {
   background: var(--primary-soft);
+}
+
 /* ---------- Undo in the toast ---------- */
 .toast {
   display: flex;
