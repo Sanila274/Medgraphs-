@@ -67,6 +67,10 @@ export interface ReadingModalProps {
   onClose: () => void;
   /** Called after a new reading is saved. */
   onSaved?: () => void;
+  /** Values to start with (last reading, or what was said by voice). Saved as a new reading. */
+  prefill?: Reading;
+  /** Shown above the form when values were filled in. */
+  prefillHint?: string;
 }
 
 export function ReadingModal(props: ReadingModalProps) {
@@ -86,7 +90,7 @@ export function ReadingModal(props: ReadingModalProps) {
   return <VitalReadingModal {...props} />;
 }
 
-function VitalReadingModal({ kind, existing, past, defaultWhen, defaultNote, onClose, onSaved }: ReadingModalProps) {
+function VitalReadingModal({ kind, existing, past, defaultWhen, defaultNote, onClose, onSaved, prefill, prefillHint }: ReadingModalProps) {
   const { t } = useI18n();
   const { settings, addReading, updateReading, updateProfile } = useApp();
   const { profile } = useUser();
@@ -95,40 +99,42 @@ function VitalReadingModal({ kind, existing, past, defaultWhen, defaultNote, onC
   const another = useRef(false);
   const [note, setNote] = useState(existing?.note ?? defaultNote ?? '');
 
+  // Values come from the reading being edited, or else from the prefill.
+  const src = existing ?? (prefill?.kind === kind ? prefill : undefined);
   const [v1, setV1] = useState(() => {
-    if (!existing) return '';
-    switch (existing.kind) {
+    if (!src) return '';
+    switch (src.kind) {
       case 'weight':
-        return String(round(kgTo(existing.kg, settings.weightUnit), 1));
+        return String(round(kgTo(src.kg, settings.weightUnit), 1));
       case 'heartRate':
       case 'pulse':
-        return String(existing.bpm);
+        return String(src.bpm);
       case 'bloodPressure':
-        return String(existing.systolic);
+        return String(src.systolic);
       case 'bloodSugar':
-        return String(round(mgdlTo(existing.mgdl, settings.glucoseUnit), settings.glucoseUnit === 'mgdl' ? 0 : 1));
+        return String(round(mgdlTo(src.mgdl, settings.glucoseUnit), settings.glucoseUnit === 'mgdl' ? 0 : 1));
       case 'spo2':
-        return String(existing.percent);
+        return String(src.percent);
       case 'temperature':
-        return String(round(tempTo(existing.celsius, settings.tempUnit), 1));
+        return String(round(tempTo(src.celsius, settings.tempUnit), 1));
       case 'mood':
       case 'lab':
         return '';
     }
   });
-  const ex = existing;
+  const ex = src;
   const [tSite, setTSite] = useState<TempSite>(ex?.kind === 'temperature' && ex.site ? ex.site : 'oral');
   const [mood, setMood] = useState(ex?.kind === 'mood' ? ex.mood : 0);
   const [symptoms, setSymptoms] = useState<string[]>(ex?.kind === 'mood' ? ex.symptoms : []);
   const [customSym, setCustomSym] = useState('');
   const [severity, setSeverity] = useState<string>(ex?.kind === 'mood' && ex.severity != null ? String(ex.severity) : '');
-  const [dia, setDia] = useState(existing?.kind === 'bloodPressure' ? String(existing.diastolic) : '');
-  const [pulse, setPulse] = useState(existing?.kind === 'bloodPressure' && existing.pulse ? String(existing.pulse) : '');
+  const [dia, setDia] = useState(src?.kind === 'bloodPressure' ? String(src.diastolic) : '');
+  const [pulse, setPulse] = useState(src?.kind === 'bloodPressure' && src.pulse ? String(src.pulse) : '');
   const [alsoHr, setAlsoHr] = useState(!existing);
   const [alsoPulse, setAlsoPulse] = useState(false);
-  const [site, setSite] = useState<PulseSite>(existing?.kind === 'pulse' && existing.site ? existing.site : 'wrist');
-  const [rhythm, setRhythm] = useState<PulseRhythm | ''>(existing?.kind === 'pulse' && existing.rhythm ? existing.rhythm : '');
-  const [ctx, setCtx] = useState<GlucoseContext>(existing?.kind === 'bloodSugar' ? existing.context : 'fasting');
+  const [site, setSite] = useState<PulseSite>(src?.kind === 'pulse' && src.site ? src.site : 'wrist');
+  const [rhythm, setRhythm] = useState<PulseRhythm | ''>(src?.kind === 'pulse' && src.rhythm ? src.rhythm : '');
+  const [ctx, setCtx] = useState<GlucoseContext>(src?.kind === 'bloodSugar' ? src.context : 'fasting');
 
   const n1 = Number(v1);
   const valid =
@@ -236,23 +242,24 @@ function VitalReadingModal({ kind, existing, past, defaultWhen, defaultNote, onC
       }
     >
       <form id="reading-form" onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        {!existing && prefillHint && <div className="notice tip prefill-hint">{prefillHint}</div>}
         {kind === 'bloodPressure' ? (
           <div className="form-grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }}>
             <div className="field">
               <label htmlFor="r-sys">{t('vital.systolic')}</label>
               <div className="input-unit">
-                <input id="r-sys" className="input big" type="number" inputMode="numeric" min={40} max={300} value={v1} onChange={(e) => setV1(e.target.value)} autoFocus required />
+                <input id="r-sys" onFocus={selectAll} className="input big" type="number" inputMode="numeric" min={40} max={300} value={v1} onChange={(e) => setV1(e.target.value)} autoFocus required />
               </div>
             </div>
             <div className="field">
               <label htmlFor="r-dia">{t('vital.diastolic')}</label>
-              <input id="r-dia" className="input big" type="number" inputMode="numeric" min={20} max={200} value={dia} onChange={(e) => setDia(e.target.value)} required />
+              <input id="r-dia" onFocus={selectAll} className="input big" type="number" inputMode="numeric" min={20} max={200} value={dia} onChange={(e) => setDia(e.target.value)} required />
             </div>
             <div className="field">
               <label htmlFor="r-pulse">
                 {t('vital.pulse')} <span className="faint">({t('common.optional')})</span>
               </label>
-              <input id="r-pulse" className="input big" type="number" inputMode="numeric" min={20} max={250} value={pulse} onChange={(e) => setPulse(e.target.value)} />
+              <input id="r-pulse" onFocus={selectAll} className="input big" type="number" inputMode="numeric" min={20} max={250} value={pulse} onChange={(e) => setPulse(e.target.value)} />
             </div>
             <span className="hint full faint">mmHg · bpm</span>
             {!existing && pulse && (
@@ -342,6 +349,7 @@ function VitalReadingModal({ kind, existing, past, defaultWhen, defaultNote, onC
             <div className="input-unit">
               <input
                 id="r-v"
+                onFocus={selectAll}
                 className="input big"
                 type="number"
                 inputMode="decimal"
@@ -422,6 +430,15 @@ function VitalReadingModal({ kind, existing, past, defaultWhen, defaultNote, onC
     </Modal>
   );
 }
+
+/** Selects the number when the box is tapped, so a filled-in value is easy to replace. */
+const selectAll = (e: React.FocusEvent<HTMLInputElement>) => {
+  const el = e.currentTarget;
+  requestAnimationFrame(() => {
+    el.select();
+    el.scrollLeft = 0;
+  });
+};
 
 /** Live BMI shown under the weight field, calculated from the weight and the person's height. */
 function BmiPreview({ kg, heightCm, age, ethnicity }: { kg: number | null; heightCm?: number; age: number; ethnicity: Parameters<typeof bmiScheme>[1] }) {

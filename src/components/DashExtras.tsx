@@ -9,7 +9,7 @@ import { useNow } from './UI';
 import { useFeatureColors } from './featureColors';
 import { APPT_EMOJI, dueAt } from './Care';
 import { daysSinceBackup } from './Backup';
-import { IconCalendar, IconRun, IconTrend } from './IconsMore';
+import { IconAppt, IconRun, IconTrend } from './IconsMore';
 import { IconX } from './Icons';
 
 const DAY = 86400000;
@@ -62,7 +62,7 @@ export function ExtraCard({ id, go }: { id: string; go: (p: string) => void }) {
     const next = [...(user.appointments ?? [])].filter((a) => !a.done && +new Date(a.at) >= +now).sort((a, b) => +new Date(a.at) - +new Date(b.at))[0];
     return (
       <div className="card vital-card" {...open('care')}>
-        {head(<IconCalendar size={16} />, t('nav.care'), fc.event)}
+        {head(<IconAppt size={16} />, t('nav.care'), fc.event)}
         {next ? (
           <>
             <div className="big-value" style={{ fontSize: '1.15rem' }}>

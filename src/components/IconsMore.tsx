@@ -34,12 +34,14 @@ export const IconBed = (p: P) => (
     <path d="M6 8v9" />
   </Svg>
 );
-export const IconCalendar = (p: P) => (
+/** Appointment: calendar page with a tick. */
+export const IconAppt = (p: P) => (
   <Svg {...p}>
     <rect x="3" y="4" width="18" height="18" rx="2" />
     <path d="M16 2v4" />
     <path d="M8 2v4" />
     <path d="M3 10h18" />
+    <path d="M8.5 15.5l2.5 2.5 4.5-5" />
   </Svg>
 );
 export const IconSyringe = (p: P) => (

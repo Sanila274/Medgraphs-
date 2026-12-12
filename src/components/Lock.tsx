@@ -4,6 +4,7 @@ import { useI18n } from '../i18n';
 import { Logo, Modal, toast } from './UI';
 import { newPrfSalt, unb64 } from '../store/vault';
 import { IconLock } from './Icons';
+import { LockScreenCard } from './MedicalCard';
 
 // A local privacy lock. It hides the app behind a PIN (and optionally the
 // device's Face ID / fingerprint through WebAuthn). The person can also have the
@@ -195,6 +196,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
         <button className="btn ghost sm" type="button" onClick={() => setForgot(true)}>
           {t('lock.forgot')}
         </button>
+        <LockScreenCard />
       </form>
       {forgot && (
         <Modal
@@ -221,7 +223,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
 /** Settings card to turn the lock (and encryption) on or off. */
 export function LockCard() {
   const { t } = useI18n();
-  const { settings, setSettings, enableEncryption, disableEncryption, setBioSecret } = useApp();
+  const { settings, setSettings, enableEncryption, disableEncryption, setBioSecret, user } = useApp();
   const lock = settings.lock;
   const [mode, setMode] = useState<'idle' | 'set' | 'off' | 'encrypt' | 'decrypt'>('idle');
   const [pin1, setPin1] = useState('');
@@ -400,6 +402,7 @@ export function LockCard() {
               <div>
                 <b>{t('vault.title')}</b>
                 <div className="faint">{t(lock.encrypted ? 'vault.isOn' : 'vault.isOff')}</div>
+                {lock.encrypted && user?.card?.showOnLock && <div className="faint">{t('vault.cardNote')}</div>}
               </div>
               {mode === 'encrypt' ? (
                 <>

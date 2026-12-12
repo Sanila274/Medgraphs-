@@ -7,7 +7,7 @@ import { buildIcs, type IcsEvent } from '../utils/ics';
 import { VACCINES, VACCINE_BY_ID, suggestNextDose, vaccineName } from '../reference/vaccines';
 import { PageHead } from './VitalPages';
 import { DateTimeField, EmptyState, Modal, Segmented, toast, useNow } from './UI';
-import { IconCalendar, IconSyringe } from './IconsMore';
+import { IconAppt, IconSyringe } from './IconsMore';
 import { IconCheck, IconDownload, IconEdit, IconPlus, IconTrash } from './Icons';
 
 export const APPT_TYPES: ApptType[] = ['doctor', 'specialist', 'dentist', 'eye', 'labTest', 'scan', 'therapy', 'vaccine', 'other'];
@@ -314,7 +314,7 @@ export function CarePage() {
           </button>
           {!a.done && (
             <button className="btn sm ghost" onClick={() => ics([apptEvent(a, t)], `appointment-${localDateKey(new Date(a.at))}.ics`)} title={t('care.addToCalendar')} aria-label={t('care.addToCalendar')}>
-              <IconCalendar size={14} />
+              <IconAppt size={14} />
             </button>
           )}
           <button className="btn sm ghost" onClick={() => setAppt({ existing: a })} aria-label={t('common.edit')}>
@@ -336,7 +336,7 @@ export function CarePage() {
         action={
           <div className="row" style={{ gap: 8 }}>
             <button className="btn primary" onClick={() => setAppt({})}>
-              <IconCalendar size={16} /> {t('care.addAppt')}
+              <IconAppt size={16} /> {t('care.addAppt')}
             </button>
             <button className="btn primary" onClick={() => setVax({})}>
               <IconSyringe size={16} /> {t('care.addVax')}
@@ -363,7 +363,7 @@ export function CarePage() {
               </button>
             )}
           </div>
-          {upcoming.length ? <div className="care-list">{upcoming.map(apptRow)}</div> : <EmptyState icon={<IconCalendar size={26} />} title={t('care.noAppts')} hint={t('care.noApptsHint')} />}
+          {upcoming.length ? <div className="care-list">{upcoming.map(apptRow)}</div> : <EmptyState icon={<IconAppt size={26} />} title={t('care.noAppts')} hint={t('care.noApptsHint')} />}
           <p className="faint">{t('care.remindNote')}</p>
           {past.length > 0 && (
             <>
@@ -398,7 +398,7 @@ export function CarePage() {
                       </div>
                       <div className="care-actions">
                         <button className="btn sm ghost" onClick={() => ics([vaccineEvent(v, lang.code, t)!], `vaccine-${v.vaccine}.ics`)} aria-label={t('care.addToCalendar')} title={t('care.addToCalendar')}>
-                          <IconCalendar size={14} />
+                          <IconAppt size={14} />
                         </button>
                       </div>
                     </div>

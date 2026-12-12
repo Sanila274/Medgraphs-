@@ -1,3 +1,5 @@
+import type { MedicalCard } from './card';
+
 // Core data model for MedAnalytics. Everything is stored in canonical units:
 // weight in kg, height in cm, blood glucose in mg/dL, timestamps as ISO strings
 // produced from the device clock (so they carry the phone's local time zone offset).
@@ -48,6 +50,10 @@ export interface Settings {
   textSize?: TextSize;
   /** When the last full backup file was made (ISO). */
   lastBackupAt?: string;
+  /** Simple mode: only the essentials, larger text and bigger buttons. */
+  simpleMode?: boolean;
+  /** The first-run tour was finished or skipped. */
+  tourDone?: boolean;
 }
 
 export type TextSize = 'normal' | 'large' | 'xl';
@@ -281,6 +287,8 @@ export interface Medication {
   /** ISO timestamp when stopped, if stopped. */
   stoppedAt?: string;
   regimens: Regimen[];
+  /** What the name was recognised as (RxNorm), when the online look-up is on. */
+  rx?: MedicationRx;
   /** Supply on hand, for the refill tracker. */
   stock?: MedStock;
 }
@@ -295,6 +303,13 @@ export interface MedStock {
   warnDays: number;
   /** Refills added, newest last. */
   refills?: { at: string; added: number }[];
+}
+
+export interface MedicationRx {
+  /** RxNorm concept id of the picked name. */
+  rxcui: string;
+  /** Generic ingredients, lower case, e.g. ["amlodipine"]. */
+  ingredients: string[];
 }
 
 export type DoseStatus = 'taken' | 'missed';
@@ -379,6 +394,8 @@ export interface UserData {
   vaccines?: VaccineRecord[];
   /** Trend notes the person dismissed: alert key → when. */
   dismissedAlerts?: Record<string, string>;
+  /** Emergency medical card (see store/card.ts). */
+  card?: MedicalCard;
 }
 
 export interface AppState {

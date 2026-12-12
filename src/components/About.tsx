@@ -1,6 +1,7 @@
 import { useI18n, type TKey } from '../i18n';
 import { PageHead } from './VitalPages';
 import { Logo } from './UI';
+import { IconMedCard } from './MedicalCard';
 import {
   IconAlert,
   IconBook,
@@ -19,7 +20,13 @@ import {
   IconUser,
   IconBell,
   IconChange,
+  IconCalendar,
+  IconCheck,
+  IconDoctor,
+  IconCompass,
 } from './Icons';
+import { IconMic } from './Voice';
+import { useApp } from '../store/AppContext';
 
 const CAN: TKey[] = [
   'about.can.vitals',
@@ -27,7 +34,9 @@ const CAN: TKey[] = [
   'about.can.labs',
   'about.can.scan',
   'about.can.meds',
+  'about.can.interactions',
   'about.can.notes',
+  'about.can.card',
   'about.can.analysis',
   'about.can.reference',
   'about.can.family',
@@ -35,6 +44,13 @@ const CAN: TKey[] = [
   'about.can.offline',
   'about.can.private',
   'about.can.languages',
+  'about.can.quick',
+  'about.can.voice',
+  'about.can.undo',
+  'about.can.dots',
+  'about.can.calendar',
+  'about.can.summary',
+  'about.can.simple',
 ];
 
 /** Tutorial steps: title and body keys, and the place "Open" goes to. */
@@ -43,13 +59,21 @@ const STEPS: { k: string; icon: React.ReactNode; page?: string }[] = [
   { k: 'layout', icon: <IconMenu size={18} />, page: 'dashboard' },
   { k: 'dashboard', icon: <IconDashboard size={18} />, page: 'dashboard' },
   { k: 'reading', icon: <IconGauge size={18} />, page: 'bloodPressure' },
+  { k: 'voice', icon: <IconMic size={18} />, page: 'dashboard' },
+  { k: 'undo', icon: <IconChange size={18} /> },
+  { k: 'dots', icon: <IconCheck size={18} />, page: 'dashboard' },
   { k: 'meds', icon: <IconPill size={18} />, page: 'medications' },
   { k: 'dose', icon: <IconChange size={18} />, page: 'medications' },
+  { k: 'interactions', icon: <IconAlert size={18} />, page: 'medications?focus=interactions' },
   { k: 'labs', icon: <IconTestTube size={18} />, page: 'labTests' },
   { k: 'scan', icon: <IconUpload size={18} />, page: 'labTests?scan=1' },
   { k: 'past', icon: <IconHistory size={18} />, page: 'past' },
+  { k: 'card', icon: <IconMedCard size={18} />, page: 'card?edit=1' },
   { k: 'analysis', icon: <IconChart size={18} />, page: 'analysis' },
+  { k: 'calendar', icon: <IconCalendar size={18} />, page: 'calendar' },
+  { k: 'summary', icon: <IconDoctor size={18} />, page: 'summary' },
   { k: 'reference', icon: <IconBook size={18} />, page: 'reference' },
+  { k: 'simple', icon: <IconText size={18} />, page: 'settings?focus=simple' },
   { k: 'textSize', icon: <IconText size={18} />, page: 'settings?focus=text' },
   { k: 'reminders', icon: <IconBell size={18} />, page: 'settings?focus=reminders' },
   { k: 'install', icon: <IconDownload size={18} /> },
@@ -76,6 +100,7 @@ function LayoutMap() {
           <div>
             <h3>{t('about.map.sideTitle')}</h3>
             <p>{t('about.map.side')}</p>
+            <p>{t('about.map.side2')}</p>
           </div>
         </div>
         <div className="about-map-item">
@@ -88,6 +113,7 @@ function LayoutMap() {
           <div>
             <h3>{t('about.map.bottomTitle')}</h3>
             <p>{t('about.map.bottom')}</p>
+            <p>{t('about.map.bottom2')}</p>
             <div className="row" style={{ gap: 6 }}>
               <a className="btn sm" href="#/dashboard">
                 <IconDashboard size={14} /> {t('nav.dashboard')}
@@ -111,6 +137,7 @@ function LayoutMap() {
 
 export function AboutPage() {
   const { t } = useI18n();
+  const { setSettings } = useApp();
   return (
     <>
       <PageHead title={t('about.title')} subtitle={t('about.subtitle')} />
@@ -144,6 +171,16 @@ export function AboutPage() {
         <p className="faint" style={{ marginTop: 0 }}>
           {t('about.howHint')}
         </p>
+        <button
+          className="btn sm"
+          style={{ marginBottom: 12 }}
+          onClick={() => {
+            setSettings({ tourDone: false });
+            window.location.hash = '/dashboard';
+          }}
+        >
+          <IconCompass size={15} /> {t('tour.again')}
+        </button>
         <ol className="about-steps">
           {STEPS.map((s, i) => (
             <li key={s.k}>

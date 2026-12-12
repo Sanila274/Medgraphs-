@@ -10,7 +10,7 @@ import { deviceTimeZone, downloadFile, localDateKey, round } from '../utils';
 import { LanguageSelect, ProfileFields, draftFrom, draftToProfile, draftValid, type ProfileDraft } from './Profile';
 import { PageHead } from './VitalPages';
 import { Segmented, toast } from './UI';
-import { IconDownload, IconPlus, IconTrash, IconUpload, IconUser } from './Icons';
+import { IconCompass, IconDownload, IconPlus, IconTrash, IconUpload, IconUser } from './Icons';
 
 export function SettingsPage() {
   const { t } = useI18n();
@@ -75,6 +75,32 @@ export function SettingsPage() {
   return (
     <>
       <PageHead title={t('settings.title')} />
+      <div className="card simple-card focus-wrap" id="simple">
+        <div className="simple-card-text">
+          <h2>{t('simple.title')}</h2>
+          <p className="faint">{t('simple.body')}</p>
+        </div>
+        <Segmented<'off' | 'on'>
+          value={settings.simpleMode ? 'on' : 'off'}
+          onChange={(v) => {
+            setSettings({ simpleMode: v === 'on' });
+            toast(t(v === 'on' ? 'simple.turnedOn' : 'simple.turnedOff'));
+          }}
+          options={[
+            { value: 'off', label: t('simple.off') },
+            { value: 'on', label: t('simple.on') },
+          ]}
+        />
+        <button
+          className="btn sm ghost"
+          onClick={() => {
+            setSettings({ tourDone: false });
+            window.location.hash = '/dashboard';
+          }}
+        >
+          <IconCompass size={15} /> {t('tour.again')}
+        </button>
+      </div>
       <div className="grid grid-2">
         <form className="card" onSubmit={saveProfile}>
           <div className="card-head">

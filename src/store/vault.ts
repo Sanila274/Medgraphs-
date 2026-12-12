@@ -10,7 +10,7 @@
 // There is no server: if the PIN is forgotten the data cannot be recovered,
 // which is why the app encourages a backup file.
 
-import type { AppState, LockSettings, TextSize, Theme } from './types';
+import type { AppState, LockSettings, TextSize, Theme, UserData } from './types';
 
 export const VAULT_KEY = 'medanalytics:vault';
 export const PIN_ITERATIONS = 310000;
@@ -39,6 +39,12 @@ export interface PublicSettings {
   textSize?: TextSize;
   lock: LockSettings;
   people: number;
+  /**
+   * The emergency medical card of the active person, only when they chose
+   * "show on the lock screen". It has to be readable without the PIN, so it
+   * is kept outside the encrypted data.
+   */
+  lockCard?: Pick<UserData, 'profile' | 'card' | 'medications'>;
 }
 
 export interface VaultFile {
@@ -102,7 +108,15 @@ export const publicSettings = (s: AppState): PublicSettings => ({
   textSize: s.settings.textSize,
   lock: s.settings.lock,
   people: Object.keys(s.users).length,
+  lockCard: lockCardOf(s),
 });
+
+function lockCardOf(s: AppState): PublicSettings['lockCard'] {
+  const u = s.activeUserId ? s.users[s.activeUserId] : undefined;
+  if (!u?.card?.showOnLock) return undefined;
+  const medications = u.card.hideMeds ? [] : u.medications.filter((m) => !m.stoppedAt).map(({ stock: _s, ...m }) => m);
+  return { profile: u.profile, card: u.card, medications };
+}
 
 /** The open vault kept in memory while the app is unlocked. */
 export interface OpenVault {

@@ -3,7 +3,7 @@ import { latestLabFlags, useLabFormat, classifyLabReading } from './LabTests';
 import { LAB_BY_ID, fromCanonical, labName, labUnits, searchLabs } from '../reference/labs';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useApp, useUser } from '../store/AppContext';
-import type { DashCard, UserData, VitalKind } from '../store/types';
+import type { DashCard, Reading, UserData, VitalKind } from '../store/types';
 import { adherence } from '../store/medication';
 import { useI18n, type TKey } from '../i18n';
 import type { Classification } from '../reference/ranges';
@@ -29,9 +29,12 @@ import {
   IconWind,
   IconTestTube,
   IconX,
+  IconCalendar,
+  IconDoctor,
 } from './Icons';
 import { MOOD_FACES } from './ReadingModal';
-import { LevelBadge, Ring, toast, useNow } from './UI';
+import { DotLegend, LevelBadge, Ring, TrafficDot, toast, useNow } from './UI';
+import { IconMic, VoiceModal } from './Voice';
 
 // ---------------------------------------------------------------------------
 // Which cards exist, and the default choice
@@ -161,6 +164,7 @@ function VitalCard({
         {c && <LevelBadge c={c} />}
       </div>
       <div className="big-value">
+        {c && value && <TrafficDot c={c} />}
         {value ?? '–'}
         <small>{unit}</small>
       </div>
@@ -486,26 +490,255 @@ function AddCardPanel({ cards, onAdd }: { cards: DashCard[]; onAdd: (c: DashCard
 // Page
 // ---------------------------------------------------------------------------
 
-const QUICK: { kind: VitalKind; key: TKey; icon: ReactNode }[] = [
-  { kind: 'bloodPressure', key: 'vital.bloodPressure', icon: <IconGauge size={14} /> },
-  { kind: 'heartRate', key: 'vital.heartRate', icon: <IconPulse size={14} /> },
-  { kind: 'pulse', key: 'vital.pulseRate', icon: <IconHeartPulse size={14} /> },
-  { kind: 'bloodSugar', key: 'vital.bloodSugar', icon: <IconDrop size={14} /> },
-  { kind: 'weight', key: 'vital.weight', icon: <IconScale size={14} /> },
-  { kind: 'spo2', key: 'vital.spo2', icon: <IconWind size={14} /> },
-  { kind: 'temperature', key: 'vital.temperature', icon: <IconThermometer size={14} /> },
-  { kind: 'mood', key: 'vital.mood', icon: <IconSmile size={14} /> },
-  { kind: 'lab', key: 'dash.labResult', icon: <IconTestTube size={14} /> },
+const QUICK: { kind: VitalKind; key: TKey; icon: (size: number) => ReactNode; color: keyof ReturnType<typeof useChartPalette> }[] = [
+  { kind: 'bloodPressure', key: 'vital.bloodPressure', icon: (s) => <IconGauge size={s} />, color: 'sys' },
+  { kind: 'heartRate', key: 'vital.heartRate', icon: (s) => <IconPulse size={s} />, color: 'hr' },
+  { kind: 'pulse', key: 'vital.pulseRate', icon: (s) => <IconHeartPulse size={s} />, color: 'pulse' },
+  { kind: 'bloodSugar', key: 'vital.bloodSugar', icon: (s) => <IconDrop size={s} />, color: 'bs' },
+  { kind: 'weight', key: 'vital.weight', icon: (s) => <IconScale size={s} />, color: 'weight' },
+  { kind: 'spo2', key: 'vital.spo2', icon: (s) => <IconWind size={s} />, color: 'spo2' },
+  { kind: 'temperature', key: 'vital.temperature', icon: (s) => <IconThermometer size={s} />, color: 'temp' },
+  { kind: 'mood', key: 'vital.mood', icon: (s) => <IconSmile size={s} />, color: 'mood' },
+  { kind: 'lab', key: 'dash.labResult', icon: (s) => <IconTestTube size={s} />, color: 'lab' },
 ];
+
+/** Which reading each dashboard card is about (for the big Quick add buttons). */
+const CARD_KIND: Partial<Record<string, VitalKind>> = {
+  bloodPressure: 'bloodPressure',
+  heartRate: 'heartRate',
+  pulse: 'pulse',
+  bloodSugar: 'bloodSugar',
+  weight: 'weight',
+  bmi: 'weight',
+  spo2: 'spo2',
+  temperature: 'temperature',
+  mood: 'mood',
+};
+const DEFAULT_TILES: VitalKind[] = ['bloodPressure', 'bloodSugar', 'weight', 'heartRate'];
+
+/** Big buttons for the readings a person tracks: the dashboard cards they chose. */
+export function trackedKinds(cards: DashCard[]): VitalKind[] {
+  const ks = [...new Set(cards.map((c) => CARD_KIND[c]).filter(Boolean) as VitalKind[])];
+  return ks.length ? ks : DEFAULT_TILES;
+}
+
+export interface LastValue {
+  r?: Reading;
+  text?: string;
+  c?: Classification;
+}
+
+/** The latest reading of each kind, as text in the person's units, with its reference category. */
+export function useLastValues(): (kind: VitalKind) => LastValue {
+  const m = useMetrics();
+  const { t, fmtNum } = useI18n();
+  return (kind) => {
+    switch (kind) {
+      case 'bloodPressure': {
+        const r = m.bp.at(-1);
+        return r ? { r, text: `${r.systolic}/${r.diastolic} mmHg`, c: m.classifyBP(r) } : {};
+      }
+      case 'heartRate': {
+        const r = m.hr.at(-1);
+        return r ? { r, text: `${r.bpm} bpm`, c: m.classifyHR(r.bpm) } : {};
+      }
+      case 'pulse': {
+        const r = m.pulse.at(-1);
+        return r ? { r, text: `${r.bpm} bpm`, c: m.classifyHR(r.bpm) } : {};
+      }
+      case 'bloodSugar': {
+        const r = m.bs.at(-1);
+        return r ? { r, text: `${fmtNum(m.showG(r.mgdl), m.gDp)} ${m.gLabel}`, c: m.classifyBS(r) } : {};
+      }
+      case 'weight': {
+        const r = m.weight.at(-1);
+        const b = m.bmi.at(-1);
+        return r ? { r, text: `${fmtNum(m.showW(r.kg), 1)} ${m.wLabel}`, c: b ? m.classifyBMI(b.bmi) : undefined } : {};
+      }
+      case 'spo2': {
+        const r = m.spo2.at(-1);
+        return r ? { r, text: `${r.percent}%`, c: m.classifySpo2(r.percent) } : {};
+      }
+      case 'temperature': {
+        const r = m.temp.at(-1);
+        return r ? { r, text: `${fmtNum(m.showT(r.celsius), 1)} ${m.tLabel}`, c: m.classifyTemp(r.celsius) } : {};
+      }
+      case 'mood': {
+        const r = m.mood.at(-1);
+        return r ? { r, text: `${MOOD_FACES[r.mood - 1]} ${t(`mood.${r.mood}` as TKey)}` } : {};
+      }
+      default:
+        return {};
+    }
+  };
+}
+
+/** Quick add: big buttons with the last value shown (and filled in), plus voice entry. */
+function QuickAdd({ cards, simple, onAdd, onVoice }: { cards: DashCard[]; simple?: boolean; onAdd: (k: VitalKind, last?: Reading) => void; onVoice: () => void }) {
+  const { t } = useI18n();
+  const p = useChartPalette();
+  const lastOf = useLastValues();
+  const tiles = trackedKinds(cards);
+  const others = QUICK.filter((q) => !tiles.includes(q.kind));
+  return (
+    <div className="card quick-add" data-tour="quick-add">
+      <div className="qa-head">
+        <div>
+          <h2>{t('dash.quickAdd')}</h2>
+          <span className="faint qa-sub">{t('dash.quickHint')}</span>
+        </div>
+        <button className="btn voice-btn" data-tour="voice" onClick={onVoice}>
+          <IconMic size={18} /> {t('voice.button')} <span className="pill beta">{t('scan.beta')}</span>
+        </button>
+      </div>
+      <div className="qa-tiles">
+        {tiles.map((k) => {
+          const q = QUICK.find((x) => x.kind === k)!;
+          const last = lastOf(k);
+          const color = p[q.color] as string;
+          return (
+            <button key={k} className="qa-tile" onClick={() => onAdd(k, k === 'mood' ? undefined : last.r)}>
+              <span className="icon-bubble" style={{ background: `color-mix(in srgb, ${color} 15%, transparent)`, color }}>
+                {q.icon(simple ? 24 : 20)}
+              </span>
+              <span className="qa-text">
+                <span className="qa-name">{t(q.key)}</span>
+                <span className="qa-last">
+                  {last.text ? (
+                    <>
+                      {last.c && <TrafficDot c={last.c} />} {t('dash.lastValue', { v: `\u2066${last.text}\u2069` })}
+                    </>
+                  ) : (
+                    t('dash.noneYet')
+                  )}
+                </span>
+              </span>
+              <span className="qa-plus" aria-hidden="true">
+                <IconPlus size={simple ? 24 : 20} />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {!simple && others.length > 0 && (
+        <div className="row qa-more">
+          <span className="faint">{t('dash.alsoAdd')}</span>
+          {others.map((q) => (
+            <button key={q.kind} className="btn sm" onClick={() => onAdd(q.kind)}>
+              {q.icon(14)} {t(q.key)}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Links to the calendar view and the doctor visit summary. */
+function ToolLinks({ big }: { big?: boolean }) {
+  const { t } = useI18n();
+  return (
+    <div className={`row tool-links ${big ? 'big' : ''}`}>
+      <a className={`btn ${big ? 'lg' : 'sm'}`} href="#/calendar">
+        <IconCalendar size={big ? 22 : 15} /> {t('nav.calendar')}
+      </a>
+      <a className={`btn ${big ? 'lg' : 'sm'}`} href="#/summary">
+        <IconDoctor size={big ? 22 : 15} /> {t('nav.summary')}
+      </a>
+    </div>
+  );
+}
+
+interface Adding {
+  kind: VitalKind;
+  prefill?: Reading;
+  hint?: string;
+}
+
+function useAdding() {
+  const { t } = useI18n();
+  const [adding, setAdding] = useState<Adding | null>(null);
+  const [voice, setVoice] = useState(false);
+  const onAdd = (kind: VitalKind, last?: Reading) => setAdding({ kind, prefill: last, hint: last ? t('dash.prefillHint') : undefined });
+  const modals = (
+    <>
+      {adding && <ReadingModal kind={adding.kind} prefill={adding.prefill} prefillHint={adding.hint} onClose={() => setAdding(null)} />}
+      {voice && (
+        <VoiceModal
+          onClose={() => setVoice(false)}
+          onReading={(r) => {
+            setVoice(false);
+            setAdding({ kind: r.kind, prefill: r, hint: t('voice.checkHint') });
+          }}
+        />
+      )}
+    </>
+  );
+  return { onAdd, openVoice: () => setVoice(true), modals };
+}
+
+/** Simple mode: big buttons, the latest values and today's medicines. Nothing else. */
+function SimpleDashboard({ go }: { go: (page: string) => void }) {
+  const { t, fmtRelative } = useI18n();
+  const user = useUser();
+  const cards = dashboardCards(user);
+  const { onAdd, openVoice, modals } = useAdding();
+  const lastOf = useLastValues();
+  const kinds = trackedKinds(cards);
+  const page: Partial<Record<VitalKind, string>> = { mood: 'mood' };
+  return (
+    <div className="simple-dash">
+      <div className="page-head">
+        <div>
+          <h1>{t('dash.greeting', { name: user.profile.username })}</h1>
+          <p>{t('simple.subtitle')}</p>
+        </div>
+      </div>
+      <QuickAdd cards={cards} simple onAdd={onAdd} onVoice={openVoice} />
+      <div className="card">
+        <div className="card-head">
+          <h2>{t('simple.latest')}</h2>
+        </div>
+        <div className="simple-latest">
+          {kinds.map((k) => {
+            const l = lastOf(k);
+            const q = QUICK.find((x) => x.kind === k)!;
+            return (
+              <button key={k} className="simple-row" onClick={() => go(page[k] ?? k)}>
+                <span className="simple-name">{t(q.key)}</span>
+                <span className="simple-val">
+                  {l.c && <TrafficDot c={l.c} />}
+                  <b>{l.text ?? '–'}</b>
+                </span>
+                <span className="faint simple-when">{l.r ? fmtRelative(l.r.takenAt) : t('dash.noneYet')}</span>
+              </button>
+            );
+          })}
+        </div>
+        <DotLegend />
+      </div>
+      <div className="card">
+        <div className="card-head">
+          <h2>{t('dash.todayMeds')}</h2>
+        </div>
+        <ScheduleList day={new Date()} compact />
+      </div>
+      <ToolLinks big />
+      {modals}
+    </div>
+  );
+}
 
 export function Dashboard({ go }: { go: (page: string) => void }) {
   const { t, fmtDate, lang } = useI18n();
   const user = useUser();
-  const { setDashboard } = useApp();
+  const { setDashboard, settings } = useApp();
   const now = useNow(60000);
-  const [adding, setAdding] = useState<VitalKind | null>(null);
+  const { onAdd, openVoice, modals } = useAdding();
   const [editing, setEditing] = useState(false);
   const cards = dashboardCards(user);
+
+  if (settings.simpleMode) return <SimpleDashboard go={go} />;
 
   const save = (next: DashCard[]) => setDashboard(next);
   const move = (i: number, d: -1 | 1) => {
@@ -539,22 +772,13 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
         <div className="row" style={{ gap: 8 }}>
           <span className="pill">{t('dash.years', { n: user.profile.age })}</span>
           <span className="pill">{t(`eth.${user.profile.ethnicity}` as TKey)}</span>
-          <button className={`btn sm ${editing ? 'primary' : ''}`} onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
+          <button className={`btn sm ${editing ? 'primary' : ''}`} data-tour="customise" onClick={() => setEditing((e) => !e)} aria-pressed={editing}>
             {editing ? <IconCheck size={15} /> : <IconEdit size={15} />} {editing ? t('dash.doneEditing') : t('dash.customise')}
           </button>
         </div>
       </div>
 
-      <div className="card quick-add" style={{ padding: '12px 16px' }}>
-        <div className="row" style={{ gap: 8 }}>
-          <b style={{ fontSize: '0.88rem' }}>{t('dash.quickAdd')}</b>
-          {QUICK.map((q) => (
-            <button key={q.kind} className="btn sm" onClick={() => setAdding(q.kind)}>
-              {q.icon} {t(q.key)}
-            </button>
-          ))}
-        </div>
-      </div>
+      <QuickAdd cards={cards} onAdd={onAdd} onVoice={openVoice} />
 
       {!editing && <DashNotes go={go} />}
 
@@ -601,6 +825,9 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
         </div>
       )}
 
+      {!editing && cards.length > 0 && <DotLegend />}
+      {!editing && <ToolLinks />}
+
       {editing && (
         <>
           <AddCardPanel cards={cards} onAdd={add} />
@@ -617,7 +844,7 @@ export function Dashboard({ go }: { go: (page: string) => void }) {
         </>
       )}
 
-      {adding && <ReadingModal kind={adding} onClose={() => setAdding(null)} />}
+      {modals}
     </>
   );
 }

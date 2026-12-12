@@ -6,6 +6,7 @@ const enX = {
   'life.activity': 'Activity',
   'life.meal': 'Food & drink',
   'life.sleep': 'Sleep',
+  'vault.cardNote': "Your medical card stays readable on the lock screen because you chose to show it there. Everything else is encrypted.",
   'vault.title': "Encrypt saved data with my PIN",
   'vault.isOn': "On. Your data is scrambled on this device and can only be opened with your PIN.",
   'vault.isOff': "Off. The lock hides the screen, but the saved data itself is not encrypted.",
