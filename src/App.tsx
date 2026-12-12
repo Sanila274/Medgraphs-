@@ -33,6 +33,8 @@ import {
   IconMenu,
   IconMore,
   IconX,
+  IconCalendar,
+  IconDoctor,
 } from './components/Icons';
 import { LabTestsPage } from './components/LabTests';
 import { AboutPage } from './components/About';
@@ -40,6 +42,9 @@ import { MoodPage, Spo2Page, TemperaturePage } from './components/MorePages';
 import { ScanReportModal } from './components/ScanReport';
 import { LAB_CATEGORIES } from './reference/labs';
 import { LockGate } from './components/Lock';
+import { CalendarPage } from './components/Calendar';
+import { SummaryPage } from './components/Summary';
+import { Tour } from './components/Tour';
 import { ReminderRunner } from './components/Reminders';
 import { UPDATE_EVENT } from './pwa';
 import { deviceTimeZone } from './utils';
@@ -60,7 +65,9 @@ type Page =
   | 'past'
   | 'reference'
   | 'settings'
-  | 'about';
+  | 'about'
+  | 'calendar'
+  | 'summary';
 
 interface NavItem {
   id: Page;
@@ -93,6 +100,8 @@ export const NAV_GROUPS: { key: TKey; items: NavItem[] }[] = [
   {
     key: 'nav.group.records',
     items: [
+      { id: 'calendar', key: 'nav.calendar', icon: <IconCalendar /> },
+      { id: 'summary', key: 'nav.summary', icon: <IconDoctor /> },
       { id: 'past', key: 'nav.past', icon: <IconHistory /> },
       { id: 'reference', key: 'nav.reference', icon: <IconBook /> },
     ],
@@ -173,9 +182,13 @@ function Brand() {
   );
 }
 
+/** Sections shown in simple mode: only the essentials. */
+const SIMPLE_PAGES: Page[] = ['bloodPressure', 'heartRate', 'bloodSugar', 'weight', 'medications', 'calendar', 'summary'];
+
 /** Every section, grouped; Lab tests can open to show its groups of tests. */
 function SectionNav({ page, query, go }: { page: Page; query: string; go: (p: string) => void }) {
   const { t } = useI18n();
+  const { settings } = useApp();
   const [labsOpen, setLabsOpen] = useState(page === 'labTests');
   const cat = new URLSearchParams(query).get('cat');
   const item = (n: NavItem) => (
@@ -187,7 +200,17 @@ function SectionNav({ page, query, go }: { page: Page; query: string; go: (p: st
   return (
     <nav className="section-nav" aria-label={t('nav.sections')}>
       {item({ id: 'dashboard', key: 'nav.dashboard', icon: <IconDashboard /> })}
-      {NAV_GROUPS.map((g) => (
+      {settings.simpleMode && (
+        <div className="nav-group">
+          {NAV_GROUPS.flatMap((g) => g.items)
+            .filter((n) => SIMPLE_PAGES.includes(n.id))
+            .map((n) => item(n))}
+          <a className="nav-simple-note" href="#/settings?focus=simple">
+            {t('simple.navNote')}
+          </a>
+        </div>
+      )}
+      {!settings.simpleMode && NAV_GROUPS.map((g) => (
         <div key={g.key} className="nav-group">
           <div className="nav-group-title">{t(g.key)}</div>
           {g.items.map((n) =>
@@ -228,6 +251,8 @@ function SectionNav({ page, query, go }: { page: Page; query: string; go: (p: st
 /** Bottom bar: Dashboard, Analysis, Scan a report and More (About, Settings). */
 function BottomBar({ page, go, onScan }: { page: Page; go: (p: string) => void; onScan: () => void }) {
   const { t } = useI18n();
+  const { settings } = useApp();
+  const simple = !!settings.simpleMode;
   const [more, setMore] = useState(false);
   useEffect(() => {
     if (!more) return;
@@ -248,23 +273,33 @@ function BottomBar({ page, go, onScan }: { page: Page; go: (p: string) => void; 
           <IconDashboard />
           {t('nav.dashboard')}
         </button>
-        <button className={page === 'analysis' ? 'active' : ''} onClick={() => open('analysis')} aria-current={page === 'analysis' ? 'page' : undefined}>
-          <IconChart />
-          {t('nav.analysis')}
-        </button>
-        <button onClick={onScan}>
+        {simple ? (
+          <button className={page === 'medications' ? 'active' : ''} onClick={() => open('medications')} aria-current={page === 'medications' ? 'page' : undefined}>
+            <IconPill />
+            {t('nav.medications')}
+          </button>
+        ) : (
+          <button className={page === 'analysis' ? 'active' : ''} onClick={() => open('analysis')} aria-current={page === 'analysis' ? 'page' : undefined}>
+            <IconChart />
+            {t('nav.analysis')}
+          </button>
+        )}
+        {!simple && <button onClick={onScan}>
           <span className="bn-icon">
             <IconUpload />
             <span className="pill beta">{t('scan.beta')}</span>
           </span>
           <span className="bn-label">{t('nav.scan')}</span>
-        </button>
-        <button className={more || page === 'about' || page === 'settings' ? 'active' : ''} onClick={() => setMore((m) => !m)} aria-expanded={more} aria-haspopup="menu">
+        </button>}
+        <button className={more || page === 'about' || page === 'settings' || page === 'summary' ? 'active' : ''} onClick={() => setMore((m) => !m)} aria-expanded={more} aria-haspopup="menu" data-tour="more">
           <IconMore />
           {t('nav.more')}
         </button>
         {more && (
           <div className="more-menu" role="menu">
+            <button role="menuitem" className={page === 'summary' ? 'active' : ''} onClick={() => open('summary')}>
+              <IconDoctor /> {t('nav.summary')}
+            </button>
             <button role="menuitem" className={page === 'about' ? 'active' : ''} onClick={() => open('about')}>
               <IconInfo /> {t('nav.about')}
             </button>
@@ -281,8 +316,16 @@ function BottomBar({ page, go, onScan }: { page: Page; go: (p: string) => void; 
 
 function Shell({ resolved }: { resolved: ResolvedTheme }) {
   const { t } = useI18n();
-  const { user, state } = useApp();
+  const { user, state, settings } = useApp();
   const [page, query, go] = usePage();
+  // The first-run tour starts once the dashboard has drawn.
+  const [tourReady, setTourReady] = useState(false);
+  useEffect(() => {
+    setTourReady(false);
+    if (settings.tourDone || page !== 'dashboard') return;
+    const id = setTimeout(() => setTourReady(true), 700);
+    return () => clearTimeout(id);
+  }, [settings.tourDone, page]);
   const [adding, setAdding] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -360,6 +403,12 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
     case 'reference':
       content = <ReferencePage />;
       break;
+    case 'calendar':
+      content = <CalendarPage key={user.profile.id} />;
+      break;
+    case 'summary':
+      content = <SummaryPage key={user.profile.id} />;
+      break;
     case 'settings':
       content = <SettingsPage key={user.profile.id} />;
       break;
@@ -417,6 +466,7 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
       </div>
       <BottomBar page={page} go={go} onScan={() => setScanning(true)} />
       {scanning && <ScanReportModal onClose={() => setScanning(false)} />}
+      {tourReady && !settings.tourDone && page === 'dashboard' && <Tour />}
       <ToastHost />
     </div>
   );
@@ -450,10 +500,14 @@ function Themed() {
   const resolved = useResolvedTheme();
   const { settings } = useApp();
   // Larger text: every size in the app is in rem, so scaling the root scales everything.
+  // Simple mode makes text at least "large" and buttons bigger (see [data-simple] in styles.css).
   useEffect(() => {
-    document.documentElement.style.fontSize = TEXT_SCALE[settings.textSize ?? 'normal'];
-    document.documentElement.dataset.text = settings.textSize ?? 'normal';
-  }, [settings.textSize]);
+    const size = settings.simpleMode && (settings.textSize ?? 'normal') === 'normal' ? 'large' : (settings.textSize ?? 'normal');
+    document.documentElement.style.fontSize = TEXT_SCALE[size];
+    document.documentElement.dataset.text = size;
+    if (settings.simpleMode) document.documentElement.dataset.simple = '1';
+    else delete document.documentElement.dataset.simple;
+  }, [settings.textSize, settings.simpleMode]);
   return (
     <I18nProvider code={settings.language}>
       <ThemeContext.Provider value={resolved}>
