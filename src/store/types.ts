@@ -228,6 +228,15 @@ export interface Medication {
   /** ISO timestamp when stopped, if stopped. */
   stoppedAt?: string;
   regimens: Regimen[];
+  /** What the name was recognised as (RxNorm), when the online look-up is on. */
+  rx?: MedicationRx;
+}
+
+export interface MedicationRx {
+  /** RxNorm concept id of the picked name. */
+  rxcui: string;
+  /** Generic ingredients, lower case, e.g. ["amlodipine"]. */
+  ingredients: string[];
 }
 
 export type DoseStatus = 'taken' | 'missed';
