@@ -1158,6 +1158,11 @@ table.table {
   background: var(--warning-soft);
   color: var(--text);
 }
+.notice.tip {
+  background: var(--primary-soft);
+  color: var(--text);
+  border: 1px solid var(--primary);
+}
 .notice svg {
   flex: none;
   margin-top: 2px;

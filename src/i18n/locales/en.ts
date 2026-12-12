@@ -663,6 +663,8 @@ const en = {
   'scan.fixedRange': 'The range was corrected for a missing decimal point. Check it against the report.',
   'scan.beta': 'Beta',
   'scan.betaNote': 'Beta: reading reports is still being improved and can make mistakes. PDF files and screenshots read best. Always check every row before saving.',
+  'scan.pdfBestTitle': 'Tip: PDFs work best',
+  'scan.pdfBest': 'Ask your lab for the report as a PDF and upload that file. The app reads the PDF’s own text, so test names and numbers come through exactly. Screenshots and photos work too, but can have mistakes.',
   'scan.corrected': 'Read as {read}; changed to {v} because a decimal point looked missing. Check the report.',
   'scan.howTitle': 'How to upload',
   'scan.how1': 'Have the PDF from the lab? Choose the file itself: it reads best.',

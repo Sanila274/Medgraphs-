@@ -664,6 +664,8 @@ const zh: Partial<Dict> = {
   'scan.fixedRange': '范围因漏掉小数点已被更正。请对照报告核对。',
   'scan.beta': '测试版',
   'scan.betaNote': '测试版：报告读取仍在改进中，可能出错。PDF 文件和截图效果最好。保存前请务必核对每一行。',
+  'scan.pdfBestTitle': '提示：PDF 效果最好',
+  'scan.pdfBest': '请向化验室索取 PDF 版报告并上传该文件。应用会直接读取 PDF 中的文字，因此检验项目名称和数值都准确无误。截图和照片也可以使用，但可能出错。',
   'scan.corrected': '识别为 {read}；因似乎漏掉小数点，已改为 {v}。请核对报告。',
   'scan.howTitle': '如何上传',
   'scan.how1': '有化验室的 PDF？直接选择该文件：效果最好。',

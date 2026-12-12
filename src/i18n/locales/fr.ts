@@ -664,6 +664,8 @@ const fr: Partial<Dict> = {
   'scan.fixedRange': 'Les valeurs ont été corrigées pour une virgule manquante. Vérifiez-les sur le compte rendu.',
   'scan.beta': 'Bêta',
   'scan.betaNote': 'Bêta : la lecture des comptes rendus est encore en amélioration et peut se tromper. Les PDF et les captures sont les mieux lus. Vérifiez toujours chaque ligne avant d’enregistrer.',
+  'scan.pdfBestTitle': 'Conseil : les PDF fonctionnent le mieux',
+  'scan.pdfBest': 'Demandez à votre laboratoire le compte rendu en PDF et importez ce fichier. L’app lit le texte du PDF lui-même : noms des analyses et valeurs sont donc exacts. Les captures et photos fonctionnent aussi, mais peuvent contenir des erreurs.',
   'scan.corrected': 'Lu {read} ; changé en {v} car une virgule décimale semblait manquer. Vérifiez le compte rendu.',
   'scan.howTitle': 'Comment importer',
   'scan.how1': 'Vous avez le PDF du laboratoire ? Choisissez le fichier lui-même : c’est le mieux lu.',
