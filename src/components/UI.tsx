@@ -154,26 +154,102 @@ export function EmptyState({ icon, title, hint, action }: { icon: ReactNode; tit
   );
 }
 
-let toastTimer: ReturnType<typeof setTimeout> | undefined;
-let toastSetter: ((s: string | null) => void) | null = null;
-export function toast(msg: string) {
-  toastSetter?.(msg);
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toastSetter?.(null), 2200);
+interface ToastMsg {
+  text?: string;
+  key?: TKey;
+  undo?: () => void;
 }
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+let toastSetter: ((s: ToastMsg | null) => void) | null = null;
+/** The last change that can be undone, and when it happened. */
+let pendingUndo: { fn: () => void; at: number } | null = null;
+
+function showToast(m: ToastMsg) {
+  toastSetter?.(m);
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastSetter?.(null), m.undo ? 6000 : 2200);
+}
+
+/** Short message at the bottom. Right after a change, it also offers Undo. */
+export function toast(msg: string) {
+  const fresh = pendingUndo && Date.now() - pendingUndo.at < 1500 ? pendingUndo.fn : undefined;
+  showToast({ text: msg, undo: fresh });
+}
+
+/** Called by the store after anything is saved or deleted: shows "Undo" for 6 seconds. */
+export function offerUndo(fn: () => void, kind: 'saved' | 'deleted') {
+  pendingUndo = { fn, at: Date.now() };
+  showToast({ key: kind === 'deleted' ? 'undo.deleted' : 'undo.saved', undo: fn });
+}
+
 export function ToastHost() {
-  const [msg, setMsg] = useState<string | null>(null);
+  const { t } = useI18n();
+  const [msg, setMsg] = useState<ToastMsg | null>(null);
   useEffect(() => {
     toastSetter = setMsg;
     return () => {
       toastSetter = null;
     };
   }, []);
-  return msg ? (
-    <div className="toast" role="status">
-      {msg}
+  if (!msg) return null;
+  return (
+    <div className={`toast ${msg.undo ? 'has-undo' : ''}`} role="status">
+      <span>{msg.text ?? (msg.key ? t(msg.key) : '')}</span>
+      {msg.undo && (
+        <button
+          className="toast-undo"
+          onClick={() => {
+            const fn = msg.undo!;
+            pendingUndo = null;
+            fn();
+            showToast({ key: 'undo.done' });
+          }}
+        >
+          {t('undo.button')}
+        </button>
+      )}
     </div>
-  ) : null;
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Colour-coded dots: green / amber / red against the reference range
+// ---------------------------------------------------------------------------
+
+export type Traffic = 'green' | 'amber' | 'red' | 'grey';
+
+/** Green = in range, amber = a little outside, red = well outside, grey = no range. */
+export function trafficOf(level: Level): Traffic {
+  if (level === 'normal') return 'green';
+  if (level === 'low' || level === 'elevated') return 'amber';
+  if (level === 'info') return 'grey';
+  return 'red';
+}
+
+export const TRAFFIC_ORDER: Traffic[] = ['grey', 'green', 'amber', 'red'];
+export const worstTraffic = (xs: Traffic[]): Traffic => xs.reduce<Traffic>((a, b) => (TRAFFIC_ORDER.indexOf(b) > TRAFFIC_ORDER.indexOf(a) ? b : a), 'grey');
+
+export function TrafficDot({ c, tone }: { c?: Classification; tone?: Traffic }) {
+  const { t } = useI18n();
+  const tr = tone ?? (c ? trafficOf(c.level) : undefined);
+  if (!tr) return null;
+  const label = `${t(`dots.${tr}` as TKey)}${c ? ` · ${t(c.labelKey as TKey)}` : ''}`;
+  return <span className={`tdot tdot-${tr}`} role="img" aria-label={label} title={label} />;
+}
+
+/** Key for the dots, with the reference-only note. */
+export function DotLegend() {
+  const { t } = useI18n();
+  return (
+    <div className="dot-legend">
+      {(['green', 'amber', 'red'] as Traffic[]).map((x) => (
+        <span key={x}>
+          <span className={`tdot tdot-${x}`} aria-hidden="true" /> {t(`dots.${x}` as TKey)}
+        </span>
+      ))}
+      <span className="faint">{t('dots.refOnly')}</span>
+    </div>
+  );
 }
 
 export function Ring({ pct }: { pct: number | null }) {

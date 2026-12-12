@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { AppState, DashCard, DoseLog, HealthNote, Medication, NewReading, Profile, Reading, Regimen, Settings, UserData } from './types';
 import { migrateState, migrateUser } from './migrate';
 import { nowIso, uid } from '../utils';
+import { offerUndo } from '../components/UI';
 
 const STORAGE_KEY = 'medanalytics:v1';
 
@@ -108,8 +109,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Ctx>(() => {
     const user = state.activeUserId ? state.users[state.activeUserId] ?? null : null;
-    const mapMed = (id: string, fn: (m: Medication) => Medication) =>
-      updateUser((u) => ({ ...u, medications: u.medications.map((m) => (m.id === id ? fn(m) : m)) }));
+    /**
+     * Changes the active person's data and offers "Undo" for a few seconds.
+     * Undo puts back that person's data as it was just before this change
+     * (several changes in one tap, such as BP + heart rate, undo together).
+     */
+    const undoable = (kind: 'saved' | 'deleted') => (fn: Updater) => {
+      const id = state.activeUserId;
+      const prev = id ? state.users[id] : undefined;
+      updateUser(fn);
+      if (id && prev) offerUndo(() => setState((s) => (s.users[id] ? { ...s, users: { ...s.users, [id]: prev } } : s)), kind);
+    };
+    const saved = undoable('saved');
+    const removed = undoable('deleted');
+    const mapMed = (id: string, fn: (m: Medication) => Medication, how = saved) =>
+      how((u) => ({ ...u, medications: u.medications.map((m) => (m.id === id ? fn(m) : m)) }));
 
     return {
       state,
@@ -134,20 +148,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
           delete users[id];
           return { ...s, users, activeUserId: s.activeUserId === id ? null : s.activeUserId };
         }),
-      addReading: (r) => updateUser((u) => ({ ...u, readings: [...u.readings, { ...r, id: uid() } as Reading] })),
+      addReading: (r) => saved((u) => ({ ...u, readings: [...u.readings, { ...r, id: uid() } as Reading] })),
       addReadings: (rs) =>
-        updateUser((u) => ({ ...u, readings: [...u.readings, ...rs.map((r) => ({ ...r, id: uid() }) as Reading)] })),
+        saved((u) => ({ ...u, readings: [...u.readings, ...rs.map((r) => ({ ...r, id: uid() }) as Reading)] })),
       addDoseLogs: (ls) =>
-        updateUser((u) => {
+        saved((u) => {
           const keys = new Set(ls.filter((l) => l.scheduledFor).map((l) => `${l.medicationId}|${+new Date(l.scheduledFor!)}`));
           const kept = u.doseLogs.filter((x) => !(x.scheduledFor && keys.has(`${x.medicationId}|${+new Date(x.scheduledFor)}`)));
           return { ...u, doseLogs: [...kept, ...ls.map((l) => ({ ...l, id: uid(), recordedAt: nowIso() }))] };
         }),
-      updateReading: (r) => updateUser((u) => ({ ...u, readings: u.readings.map((x) => (x.id === r.id ? r : x)) })),
-      deleteReading: (id) => updateUser((u) => ({ ...u, readings: u.readings.filter((x) => x.id !== id) })),
+      updateReading: (r) => saved((u) => ({ ...u, readings: u.readings.map((x) => (x.id === r.id ? r : x)) })),
+      deleteReading: (id) => removed((u) => ({ ...u, readings: u.readings.filter((x) => x.id !== id) })),
       addMedication: (m) => {
         const id = uid();
-        updateUser((u) => ({ ...u, medications: [...u.medications, { ...m, id, createdAt: nowIso() }] }));
+        saved((u) => ({ ...u, medications: [...u.medications, { ...m, id, createdAt: nowIso() }] }));
         return id;
       },
       updateMedication: (id, patch) => mapMed(id, (m) => ({ ...m, ...patch })),
@@ -155,17 +169,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       updateRegimen: (medId, r) =>
         mapMed(medId, (m) => ({ ...m, regimens: m.regimens.map((x) => (x.id === r.id ? r : x)) })),
       deleteRegimen: (medId, regimenId) =>
-        mapMed(medId, (m) =>
-          m.regimens.length <= 1 ? m : { ...m, regimens: m.regimens.filter((x) => x.id !== regimenId) },
+        mapMed(
+          medId,
+          (m) => (m.regimens.length <= 1 ? m : { ...m, regimens: m.regimens.filter((x) => x.id !== regimenId) }),
+          removed,
         ),
       deleteMedication: (id) =>
-        updateUser((u) => ({
+        removed((u) => ({
           ...u,
           medications: u.medications.filter((m) => m.id !== id),
           doseLogs: u.doseLogs.filter((l) => l.medicationId !== id),
         })),
       logDose: (l) =>
-        updateUser((u) => {
+        saved((u) => {
           // One log per scheduled slot: replace an existing one.
           const others = l.scheduledFor
             ? u.doseLogs.filter(
@@ -175,16 +191,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
             : u.doseLogs;
           return { ...u, doseLogs: [...others, { ...l, id: uid(), recordedAt: nowIso() }] };
         }),
-      deleteLog: (id) => updateUser((u) => ({ ...u, doseLogs: u.doseLogs.filter((l) => l.id !== id) })),
+      deleteLog: (id) => removed((u) => ({ ...u, doseLogs: u.doseLogs.filter((l) => l.id !== id) })),
       replaceUserData: (d) => updateUser((u) => migrateUser({ ...d, profile: { ...d.profile, id: u.profile.id } })),
       setDashboard: (cards) => updateUser((u) => ({ ...u, dashboard: cards })),
       addNote: (n) => {
         const id = uid();
-        updateUser((u) => ({ ...u, notes: [...(u.notes ?? []), { ...n, id, createdAt: nowIso() }] }));
+        saved((u) => ({ ...u, notes: [...(u.notes ?? []), { ...n, id, createdAt: nowIso() }] }));
         return id;
       },
-      updateNote: (n) => updateUser((u) => ({ ...u, notes: (u.notes ?? []).map((x) => (x.id === n.id ? n : x)) })),
-      deleteNote: (id) => updateUser((u) => ({ ...u, notes: (u.notes ?? []).filter((x) => x.id !== id) })),
+      updateNote: (n) => saved((u) => ({ ...u, notes: (u.notes ?? []).map((x) => (x.id === n.id ? n : x)) })),
+      deleteNote: (id) => removed((u) => ({ ...u, notes: (u.notes ?? []).filter((x) => x.id !== id) })),
     };
   }, [state, updateUser]);
 
