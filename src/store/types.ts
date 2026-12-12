@@ -46,6 +46,10 @@ export interface Settings {
   labUnits?: Record<string, string>;
   /** Size of all text in the app. */
   textSize?: TextSize;
+  /** Simple mode: only the essentials, larger text and bigger buttons. */
+  simpleMode?: boolean;
+  /** The first-run tour was finished or skipped. */
+  tourDone?: boolean;
 }
 
 export type TextSize = 'normal' | 'large' | 'xl';
