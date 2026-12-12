@@ -2495,6 +2495,166 @@ html[data-text='xl'] .badge {
   overflow-x: clip;
 }
 
+/* Medicine interactions (reference only) */
+.ix-card h3 {
+  font-size: 1rem;
+  margin: 0 0 4px;
+}
+.ix-item {
+  border: 1px solid var(--border);
+  border-inline-start: 4px solid var(--warning);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin: 8px 0;
+  background: var(--warning-soft);
+}
+.ix-item.avoid {
+  border-inline-start-color: var(--danger);
+  background: var(--danger-soft);
+}
+.ix-item p {
+  margin: 6px 0;
+}
+.ix-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+summary.ix-head {
+  cursor: pointer;
+}
+.ix-item.avoid .ix-head svg {
+  color: var(--danger);
+}
+.ix-item.caution .ix-head svg {
+  color: var(--warning);
+}
+.ix-badge {
+  font-size: 0.75rem;
+  font-weight: 650;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.ix-badge.avoid {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.ix-src {
+  font-size: 0.8rem;
+}
+.ix-src a {
+  color: inherit;
+}
+.ix-none {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--success);
+  padding: 6px 0;
+}
+.ix-mentions {
+  margin-top: 8px;
+}
+.ix-mentions blockquote {
+  margin: 6px 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-soft);
+  font-size: 0.86rem;
+  text-align: start;
+}
+.ix-mentions mark {
+  background: color-mix(in srgb, var(--warning) 35%, transparent);
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+.ix-sec {
+  font-size: 0.72rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--text-2);
+}
+.ix-sec.boxed,
+.ix-sec.contra {
+  color: var(--danger);
+}
+.ix-recognised,
+.ix-new {
+  margin-top: 14px;
+}
+.ix-recognised > summary,
+.ix-new > summary,
+.ix-full > summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 4px 0;
+}
+.ix-med {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.ix-full-text {
+  max-height: 280px;
+  overflow-y: auto;
+  font-size: 0.82rem;
+  white-space: pre-wrap;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-soft);
+  margin: 6px 0;
+  text-align: start;
+}
+.medname .faint.ok {
+  color: var(--success);
+  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.linklike {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  text-decoration: underline;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-align: start;
+}
+.suggest {
+  position: absolute;
+  z-index: 30;
+  inset-inline: 0;
+  top: calc(100% + 4px);
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--bg-elev);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+  max-height: 260px;
+  overflow-y: auto;
+}
+.suggest li {
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+.suggest li:hover,
+.suggest li.active {
+  background: var(--primary-soft);
+}
+
 /* ---------- Undo in the toast ---------- */
 .toast {
   display: flex;

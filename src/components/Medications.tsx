@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useApp, useUser } from '../store/AppContext';
-import type { DoseLog, DoseUnit, Frequency, Medication, Regimen } from '../store/types';
+import type { DoseLog, DoseUnit, Frequency, Medication, MedicationRx, Regimen } from '../store/types';
 import {
   DEFAULT_TIMES,
   FREQUENCIES,
@@ -23,6 +23,7 @@ import { useMetrics } from './metrics';
 import { useChartPalette } from './theme';
 import { PageHead } from './VitalPages';
 import { DateTimeField, EmptyState, Modal, Ring, toast, useNow } from './UI';
+import { InteractionsCard, MedNameField, NewMedWarning } from './Interactions';
 import { IconChange, IconCheck, IconEdit, IconPause, IconPill, IconPlay, IconPlus, IconTrash, IconX } from './Icons';
 
 export const DOSE_UNITS: DoseUnit[] = ['mg', 'mcg', 'g', 'mL', 'IU', 'units', 'tablet', 'capsule', 'puff', 'drop'];
@@ -243,6 +244,7 @@ export function MedicationModal({
   const { addMedication, updateMedication, addDoseLogs } = useApp();
   const [backfill, setBackfill] = useState(true);
   const [name, setName] = useState(existing?.name ?? defaultName ?? '');
+  const [rx, setRx] = useState<MedicationRx | undefined>(existing?.rx);
   const [color, setColor] = useState(existing?.color ?? MED_COLORS[user.medications.length % MED_COLORS.length]);
   const [notes, setNotes] = useState(existing?.notes ?? defaultNotes ?? '');
   const [dose, setDose] = useState('');
@@ -276,12 +278,13 @@ export function MedicationModal({
     e.preventDefault();
     if (!valid) return;
     if (existing) {
-      updateMedication(existing.id, { name: name.trim(), color, notes: notes.trim() || undefined });
+      updateMedication(existing.id, { name: name.trim(), color, notes: notes.trim() || undefined, rx });
     } else {
       const id = addMedication({
         name: name.trim(),
         color,
         notes: notes.trim() || undefined,
+        rx,
         stoppedAt: isPast ? fromLocalInput(stopOn) : undefined,
         regimens: [
           {
@@ -332,10 +335,10 @@ export function MedicationModal({
       }
     >
       <form id="med-form" onSubmit={save} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <div className="field">
-          <label htmlFor="m-name">{t('med.name')}</label>
-          <input id="m-name" className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus required maxLength={80} placeholder="Amlodipine" />
-        </div>
+        <MedNameField id="m-name" value={name} onChange={setName} rx={rx} onRx={setRx} autoFocus placeholder="Amlodipine" />
+        {name.trim().length >= 3 && (
+          <NewMedWarning name={name} rx={rx} others={user.medications.filter((m) => !m.stoppedAt && m.id !== existing?.id)} />
+        )}
         {!existing && (
           <>
             <RegimenFields dose={dose} setDose={setDose} unit={unit} setUnit={setUnit} freq={freq} setFreq={setFreq} times={times} setTimes={setTimes} />
@@ -907,6 +910,16 @@ export function MedicationsPage() {
   const isToday = localDateKey(day) === localDateKey(new Date());
   const meds = [...user.medications].sort((a, b) => Number(!!a.stoppedAt) - Number(!!b.stoppedAt) || a.name.localeCompare(b.name));
 
+  // About → "Check medicine interactions" opens this page at the interactions card.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.hash.split('?')[1] ?? '').get('focus') !== 'interactions') return;
+    const el = document.getElementById('interactions');
+    if (el) {
+      el.scrollIntoView({ block: 'start' });
+      el.classList.add('flash');
+    }
+  }, []);
+
   return (
     <>
       <PageHead
@@ -930,7 +943,9 @@ export function MedicationsPage() {
             }
           />
         </div>
-      ) : (
+      ) : null}
+      {!meds.length && <InteractionsCard meds={meds} />}
+      {!meds.length ? null : (
         <>
           <div className="card">
             <div className="card-head">
@@ -949,6 +964,7 @@ export function MedicationsPage() {
             </div>
             <ScheduleList day={day} />
           </div>
+          <InteractionsCard meds={meds} />
           {meds.map((m) => (
             <MedicationCard key={m.id} med={m} />
           ))}
