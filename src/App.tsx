@@ -40,6 +40,7 @@ import { MoodPage, Spo2Page, TemperaturePage } from './components/MorePages';
 import { ScanReportModal } from './components/ScanReport';
 import { LAB_CATEGORIES } from './reference/labs';
 import { LockGate } from './components/Lock';
+import { CardQuickButton, IconMedCard, MedicalCardPage } from './components/MedicalCard';
 import { ReminderRunner } from './components/Reminders';
 import { UPDATE_EVENT } from './pwa';
 import { deviceTimeZone } from './utils';
@@ -58,6 +59,7 @@ type Page =
   | 'medications'
   | 'analysis'
   | 'past'
+  | 'card'
   | 'reference'
   | 'settings'
   | 'about';
@@ -93,6 +95,7 @@ export const NAV_GROUPS: { key: TKey; items: NavItem[] }[] = [
   {
     key: 'nav.group.records',
     items: [
+      { id: 'card', key: 'nav.card', icon: <IconMedCard /> },
       { id: 'past', key: 'nav.past', icon: <IconHistory /> },
       { id: 'reference', key: 'nav.reference', icon: <IconBook /> },
     ],
@@ -357,6 +360,9 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
     case 'past':
       content = <PastRecordsPage />;
       break;
+    case 'card':
+      content = <MedicalCardPage />;
+      break;
     case 'reference':
       content = <ReferencePage />;
       break;
@@ -401,6 +407,7 @@ function Shell({ resolved }: { resolved: ResolvedTheme }) {
           <div className="hide-mobile">
             <LanguageSelect compact />
           </div>
+          <CardQuickButton />
           <ThemeToggle resolved={resolved} />
           <PersonSwitcher
             onAdd={() => {

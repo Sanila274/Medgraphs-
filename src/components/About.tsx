@@ -1,6 +1,7 @@
 import { useI18n, type TKey } from '../i18n';
 import { PageHead } from './VitalPages';
 import { Logo } from './UI';
+import { IconMedCard } from './MedicalCard';
 import {
   IconAlert,
   IconBook,
@@ -28,6 +29,7 @@ const CAN: TKey[] = [
   'about.can.scan',
   'about.can.meds',
   'about.can.notes',
+  'about.can.card',
   'about.can.analysis',
   'about.can.reference',
   'about.can.family',
@@ -48,6 +50,7 @@ const STEPS: { k: string; icon: React.ReactNode; page?: string }[] = [
   { k: 'labs', icon: <IconTestTube size={18} />, page: 'labTests' },
   { k: 'scan', icon: <IconUpload size={18} />, page: 'labTests?scan=1' },
   { k: 'past', icon: <IconHistory size={18} />, page: 'past' },
+  { k: 'card', icon: <IconMedCard size={18} />, page: 'card?edit=1' },
   { k: 'analysis', icon: <IconChart size={18} />, page: 'analysis' },
   { k: 'reference', icon: <IconBook size={18} />, page: 'reference' },
   { k: 'textSize', icon: <IconText size={18} />, page: 'settings?focus=text' },

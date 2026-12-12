@@ -3,6 +3,7 @@ import { useApp } from '../store/AppContext';
 import { useI18n } from '../i18n';
 import { Logo, Modal, toast } from './UI';
 import { IconLock } from './Icons';
+import { LockScreenCard } from './MedicalCard';
 
 // A local privacy lock. It hides the app behind a PIN (and optionally the
 // device's Face ID / fingerprint through WebAuthn). There is no server, so it
@@ -161,6 +162,7 @@ function LockScreen({ onUnlock }: { onUnlock: () => void }) {
         <button className="btn ghost sm" type="button" onClick={() => setForgot(true)}>
           {t('lock.forgot')}
         </button>
+        <LockScreenCard />
       </form>
       {forgot && (
         <Modal
