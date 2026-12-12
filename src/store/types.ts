@@ -48,6 +48,8 @@ export interface Settings {
   labUnits?: Record<string, string>;
   /** Size of all text in the app. */
   textSize?: TextSize;
+  /** When the last full backup file was made (ISO). */
+  lastBackupAt?: string;
   /** Simple mode: only the essentials, larger text and bigger buttons. */
   simpleMode?: boolean;
   /** The first-run tour was finished or skipped. */
@@ -69,6 +71,10 @@ export interface ReminderSettings {
   /** Notify when a scheduled dose is due. */
   doses: boolean;
   readings: ReadingReminder[];
+  /** Notify before appointments and when a vaccine dose is due (default on). */
+  events?: boolean;
+  /** Notify when a medicine is about to run out (default on). */
+  refills?: boolean;
 }
 
 export interface LockSettings {
@@ -79,6 +85,8 @@ export interface LockSettings {
   credentialId?: string;
   /** Lock again after the app has been hidden this many minutes. */
   autoLockMin: number;
+  /** Saved data is encrypted with a key unlocked by the PIN (see store/vault.ts). */
+  encrypted?: boolean;
 }
 
 export type VitalKind =
@@ -90,7 +98,10 @@ export type VitalKind =
   | 'spo2'
   | 'temperature'
   | 'mood'
-  | 'lab';
+  | 'lab'
+  | 'activity'
+  | 'meal'
+  | 'sleep';
 
 export type TempSite = 'oral' | 'ear' | 'forehead' | 'armpit' | 'other';
 
@@ -105,6 +116,8 @@ export interface BaseReading {
   /** ISO timestamp of the measurement (device local time by default). */
   takenAt: string;
   note?: string;
+  /** App the reading was imported from (Apple Health, Samsung Health, Google Fit). */
+  src?: string;
 }
 
 export interface WeightReading extends BaseReading {
@@ -198,6 +211,42 @@ export interface BloodSugarReading extends BaseReading {
   context: GlucoseContext;
 }
 
+export type ActivityType = 'walk' | 'run' | 'cycle' | 'swim' | 'gym' | 'yoga' | 'sport' | 'dance' | 'housework' | 'steps' | 'other';
+export type Intensity = 'light' | 'moderate' | 'vigorous';
+
+/** Exercise or movement. `steps` entries hold a day's step total (takenAt = that day, 12:00). */
+export interface ActivityReading extends BaseReading {
+  kind: 'activity';
+  activity: ActivityType;
+  minutes?: number;
+  steps?: number;
+  /** Energy burned, kcal. */
+  kcal?: number;
+  distanceKm?: number;
+  intensity?: Intensity;
+}
+
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'drink';
+export type MealTag = 'salty' | 'sugary' | 'fatty' | 'fried' | 'highFibre' | 'vegetables' | 'alcohol' | 'caffeine' | 'homemade' | 'takeaway';
+
+/** Something eaten or drunk. */
+export interface MealReading extends BaseReading {
+  kind: 'meal';
+  meal: MealType;
+  text: string;
+  carbsG?: number;
+  kcal?: number;
+  tags?: MealTag[];
+}
+
+/** A night's sleep. takenAt = wake-up time. */
+export interface SleepReading extends BaseReading {
+  kind: 'sleep';
+  hours: number;
+  /** 1 (very poor) to 5 (very good) */
+  quality?: number;
+}
+
 export type Reading =
   | WeightReading
   | HeartRateReading
@@ -206,7 +255,11 @@ export type Reading =
   | TemperatureReading
   | MoodReading
   | LabReading
-  | BloodPressureReading | BloodSugarReading;
+  | BloodPressureReading
+  | BloodSugarReading
+  | ActivityReading
+  | MealReading
+  | SleepReading;
 
 export type Frequency = 'OD' | 'BID' | 'TDS' | 'QID' | 'Q12H' | 'Q8H' | 'QHS' | 'WEEKLY' | 'PRN';
 
@@ -236,6 +289,20 @@ export interface Medication {
   regimens: Regimen[];
   /** What the name was recognised as (RxNorm), when the online look-up is on. */
   rx?: MedicationRx;
+  /** Supply on hand, for the refill tracker. */
+  stock?: MedStock;
+}
+
+export interface MedStock {
+  /** Units (tablets, mL, puffs…) on hand at `asOf`. */
+  count: number;
+  asOf: string;
+  /** Units used per dose (e.g. 2 tablets). */
+  perDose: number;
+  /** Warn when this many days or fewer are left. */
+  warnDays: number;
+  /** Refills added, newest last. */
+  refills?: { at: string; added: number }[];
 }
 
 export interface MedicationRx {
@@ -280,6 +347,40 @@ export interface HealthNote {
   createdAt: string;
 }
 
+export type ApptType = 'doctor' | 'specialist' | 'dentist' | 'eye' | 'labTest' | 'scan' | 'therapy' | 'vaccine' | 'other';
+
+export interface Appointment {
+  id: string;
+  type: ApptType;
+  title: string;
+  at: string;
+  /** Length in minutes (for calendar files). */
+  durationMin?: number;
+  place?: string;
+  withWhom?: string;
+  /** Minutes before `at` to remind (e.g. 1440 = a day before). */
+  remind: number[];
+  note?: string;
+  done?: boolean;
+  createdAt: string;
+}
+
+export interface VaccineRecord {
+  id: string;
+  /** Catalog id (reference/vaccines.ts) or 'other'. */
+  vaccine: string;
+  /** Name typed by the person, for 'other' or a brand. */
+  name?: string;
+  date: string;
+  doseNo?: number;
+  lot?: string;
+  place?: string;
+  /** When the next dose or booster is due (ISO date). */
+  nextDue?: string;
+  note?: string;
+  createdAt: string;
+}
+
 export interface UserData {
   profile: Profile;
   readings: Reading[];
@@ -289,6 +390,10 @@ export interface UserData {
   dashboard?: DashCard[];
   /** Past-records notes. */
   notes?: HealthNote[];
+  appointments?: Appointment[];
+  vaccines?: VaccineRecord[];
+  /** Trend notes the person dismissed: alert key → when. */
+  dismissedAlerts?: Record<string, string>;
   /** Emergency medical card (see store/card.ts). */
   card?: MedicalCard;
 }

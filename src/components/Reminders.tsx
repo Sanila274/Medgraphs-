@@ -12,7 +12,7 @@ const NOTIFIED_KEY = 'medanalytics:notified';
 /** A reminder fires if the app notices it within this many minutes of its time. */
 const WINDOW_MIN = 30;
 
-const REMINDABLE: VitalKind[] = ['bloodPressure', 'heartRate', 'pulse', 'bloodSugar', 'weight', 'spo2', 'temperature', 'mood'];
+const REMINDABLE: VitalKind[] = ['bloodPressure', 'heartRate', 'pulse', 'bloodSugar', 'weight', 'spo2', 'temperature', 'mood', 'meal', 'activity', 'sleep'];
 const KIND_LABEL: Record<VitalKind, TKey> = {
   bloodPressure: 'vital.bloodPressure',
   heartRate: 'vital.heartRate',
@@ -23,8 +23,11 @@ const KIND_LABEL: Record<VitalKind, TKey> = {
   temperature: 'vital.temperature',
   mood: 'vital.mood',
   lab: 'nav.labTests',
+  activity: 'life.activity',
+  meal: 'life.meal',
+  sleep: 'life.sleep',
 };
-const KIND_PAGE: Partial<Record<VitalKind, string>> = { mood: 'mood', spo2: 'spo2', temperature: 'temperature', lab: 'labTests' };
+const KIND_PAGE: Partial<Record<VitalKind, string>> = { mood: 'mood', spo2: 'spo2', temperature: 'temperature', lab: 'labTests', activity: 'lifestyle', meal: 'lifestyle', sleep: 'lifestyle' };
 
 export const notificationsSupported = () => typeof window !== 'undefined' && 'Notification' in window;
 
@@ -144,6 +147,14 @@ export function RemindersCard() {
         <label className="check">
           <input type="checkbox" checked={rem.doses} onChange={(e) => setRem({ doses: e.target.checked })} />
           {t('rem.doses')}
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={rem.events !== false} onChange={(e) => setRem({ events: e.target.checked })} />
+          {t('rem.events')}
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={rem.refills !== false} onChange={(e) => setRem({ refills: e.target.checked })} />
+          {t('rem.refills')}
         </label>
         <div>
           <div className="field-label" style={{ marginBottom: 6 }}>

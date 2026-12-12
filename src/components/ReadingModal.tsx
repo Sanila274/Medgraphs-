@@ -1,3 +1,4 @@
+import { LifeModal } from './Lifestyle';
 import { LabEntryModal } from './LabTests';
 import { useRef, useState } from 'react';
 import { useApp, useUser } from '../store/AppContext';
@@ -51,6 +52,9 @@ const TITLE: Record<VitalKind, TKey> = {
   temperature: 'vital.temperature',
   mood: 'vital.mood',
   lab: 'nav.labTests',
+  activity: 'life.activity',
+  meal: 'life.meal',
+  sleep: 'life.sleep',
 };
 
 export interface ReadingModalProps {
@@ -70,6 +74,8 @@ export interface ReadingModalProps {
 }
 
 export function ReadingModal(props: ReadingModalProps) {
+  if (props.kind === 'activity' || props.kind === 'meal' || props.kind === 'sleep')
+    return <LifeModal kind={props.kind} existing={props.existing} defaultWhen={props.defaultWhen} defaultNote={props.defaultNote} onClose={props.onClose} onSaved={props.onSaved} />;
   if (props.kind === 'lab')
     return (
       <LabEntryModal

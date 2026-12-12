@@ -9,18 +9,96 @@
   "background_color": "#0b1220",
   "theme_color": "#0f172a",
   "icons": [
-    { "src": "logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
+    {
+      "name": "Add blood pressure",
+      "short_name": "Add BP",
+      "description": "Log a blood pressure reading",
+      "url": "./#/dashboard?add=bloodPressure",
+      "icons": [
+        {
+          "src": "shortcut-bp.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Add weight",
+      "short_name": "Add weight",
+      "description": "Log your weight",
+      "url": "./#/dashboard?add=weight",
+      "icons": [
+        {
+          "src": "shortcut-weight.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Add blood sugar",
+      "short_name": "Add sugar",
+      "description": "Log a blood sugar reading",
+      "url": "./#/dashboard?add=bloodSugar",
+      "icons": [
+        {
+          "src": "shortcut-sugar.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
     {
       "name": "Medical card",
       "short_name": "Medical card",
       "description": "Show the emergency medical card",
       "url": "./#/card?show=1",
-      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "icons": [
+        {
+          "src": "icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Today's medicines",
+      "short_name": "Medicines",
+      "description": "See and tick today's doses",
+      "url": "./#/medications",
+      "icons": [
+        {
+          "src": "shortcut-meds.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

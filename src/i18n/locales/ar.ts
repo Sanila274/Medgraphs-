@@ -1,8 +1,10 @@
 import type { Dict } from './en';
+import arX from './x/ar';
 import { CARD } from './card';
 
 const ar: Partial<Dict> = {
   ...CARD.ar,
+  ...arX,
   'app.tagline': 'علاماتك الحيوية وأدويتك، متابعة بسهولة',
 
   'nav.dashboard': 'لوحة المعلومات',

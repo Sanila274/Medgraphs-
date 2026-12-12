@@ -1,0 +1,265 @@
+/* Styles for food & activity, appointments & vaccines, refills,
+   health-app import, trend notes, encryption and backup. */
+
+.pill.ok-pill {
+  color: var(--success);
+  background: var(--success-soft);
+}
+.pill.warn-pill {
+  color: var(--warning);
+  background: var(--warning-soft);
+}
+
+/* Encryption box in the privacy lock card */
+.vault-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+}
+
+/* Progress bars */
+.life-bar {
+  display: block;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  overflow: hidden;
+  margin-top: 6px;
+}
+.life-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.4s ease;
+}
+.life-bar.done > span {
+  background: var(--success) !important;
+}
+/* Food & activity: day by day */
+.day-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.day > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+.day ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.day li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--border);
+}
+.day li:last-child {
+  border-bottom: 0;
+}
+.day li.other {
+  opacity: 0.85;
+  font-size: 0.9rem;
+}
+.day li.other .lbl {
+  color: var(--text-2);
+}
+.day .time {
+  width: 3.4rem;
+  flex: none;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.85rem;
+  padding-top: 1px;
+}
+.day .what {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.day .what .lbl {
+  font-weight: 600;
+}
+.day .what .val {
+  overflow-wrap: anywhere;
+}
+.day .actions {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+.after-meal {
+  font-size: 0.85rem;
+  color: var(--accent);
+}
+
+/* Medicine supply */
+.refill-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  font-size: 0.9rem;
+}
+.refill-line.low {
+  background: var(--warning-soft);
+}
+
+/* Appointments & vaccines */
+.care-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0;
+}
+.care-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.care-item.soon {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.care-item.overdue {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+}
+.care-item.done {
+  opacity: 0.6;
+}
+.care-item.done b {
+  text-decoration: line-through;
+}
+.care-emoji {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+.care-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.care-actions {
+  display: flex;
+  gap: 2px;
+  flex: none;
+}
+
+/* Dashboard extras */
+.dash-life {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.dash-life > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dash-life .faint {
+  font-size: 0.75rem;
+}
+.dash-life b {
+  font-size: 1.1rem;
+}
+.dash-notes ul {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dash-notes li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-sm);
+  padding: 4px 4px 4px 12px;
+  background: var(--bg-soft);
+  border-inline-start: 4px solid var(--text-3);
+}
+.dash-notes li.tone-urgent {
+  border-color: var(--danger);
+  background: var(--danger-soft);
+}
+.dash-notes li.tone-warn {
+  border-color: var(--warning);
+  background: var(--warning-soft);
+}
+.dash-notes li.tone-good {
+  border-color: var(--success);
+  background: var(--success-soft);
+}
+.dash-notes li.tone-info {
+  border-color: var(--primary);
+}
+.note-text {
+  flex: 1;
+  text-align: start;
+  background: none;
+  border: 0;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.steps-list {
+  margin: 8px 0 12px;
+  padding-inline-start: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--text-2);
+}
+.steps-list {
+  margin-top: 14px;
+}
+@media (max-width: 640px) {
+  .dash-life {
+    grid-template-columns: 1fr 1fr 1fr;
+  }
+}
+
+/* Phones: put the appointment / vaccine buttons on their own row so the title has room. */
+@media (max-width: 560px) {
+  .care-item {
+    flex-wrap: wrap;
+  }
+  .care-main {
+    flex-basis: calc(100% - 3rem);
+  }
+  .care-actions {
+    width: 100%;
+    justify-content: flex-end;
+    margin-top: -4px;
+  }
+}

@@ -3,7 +3,7 @@ import { useApp, useUser } from '../store/AppContext';
 import type { GlucoseContext, Medication } from '../store/types';
 import { sortedRegimens, dailyDose } from '../store/medication';
 import { useI18n, type TKey } from '../i18n';
-import { METRICS, buildReport, isLabMetric, isSymMetric, labMetricTest, labMetricUnit, labPlottable, metricSeries, metricSummaries, metricUnit, pairCorrelations, qualScore, type BaseMetric, type DrugMetricReport, type MetricKey, type MetricOptions, type PairCorrelation, type Period } from '../analysis/report';
+import { LIFE_METRICS, METRICS, buildReport, isLabMetric, isSymMetric, labMetricTest, labMetricUnit, labPlottable, metricSeries, metricSummaries, metricUnit, pairCorrelations, qualScore, type BaseMetric, type DrugMetricReport, type MetricKey, type MetricOptions, type PairCorrelation, type Period } from '../analysis/report';
 import { mean, type Summary } from '../analysis/stats';
 import { downloadFile, fromLocalInput, localDateKey, toLocalInput } from '../utils';
 import { TimeSeriesChart, type ChartRow, type Marker } from './Charts';
@@ -13,6 +13,8 @@ import { GLUCOSE_CONTEXTS, SYMPTOMS, symptomLabel } from './ReadingModal';
 import { unitLabel } from './Medications';
 import { EmptyState, Segmented } from './UI';
 import { LAB_CATEGORIES, LAB_TESTS, QUAL_OPTIONS, labDp, labName, norm, searchLabs, type LabTest } from '../reference/labs';
+import { APPT_EMOJI } from './Care';
+import { vaccineName } from '../reference/vaccines';
 import { IconAlert, IconDownload, IconPulse } from './Icons';
 
 export const METRIC_LABEL: Record<BaseMetric, TKey> = {
@@ -28,6 +30,12 @@ export const METRIC_LABEL: Record<BaseMetric, TKey> = {
   mood: 'an.m.mood',
   severity: 'an.m.severity',
   symptomCount: 'an.m.symptomCount',
+  steps: 'life.m.steps',
+  activityMin: 'life.chart.activityMin',
+  kcalBurned: 'life.chart.kcalBurned',
+  sleep: 'life.chart.sleep',
+  carbs: 'life.chart.carbs',
+  kcalIn: 'life.chart.kcalIn',
 };
 
 const metricColor = (k: MetricKey, p: ChartPalette) => (isLabMetric(k) ? p.lab : isSymMetric(k) ? p.mood : baseColor(k as BaseMetric, p));
@@ -44,6 +52,12 @@ const baseColor = (k: BaseMetric, p: ChartPalette) => ({
     mood: p.mood,
     severity: p.mood,
     symptomCount: p.mood,
+    steps: '#0891b2',
+    activityMin: '#16a34a',
+    kcalBurned: '#ea580c',
+    sleep: '#6366f1',
+    carbs: '#d97706',
+    kcalIn: '#db2777',
   })[k];
 
 /** Label of any metric, lab tests included. */
@@ -78,7 +92,7 @@ const metricDp = (k: MetricKey, mgdl: boolean, opts: MetricOptions) => {
   const test = labMetricTest(k);
   if (test) return test.qual ? 1 : test.titer ? 0 : labDp(test, labMetricUnit(k, opts));
   void mgdl;
-  return ['sys', 'dia', 'hr', 'pulse', 'spo2', 'mood', 'severity', 'symptomCount'].includes(k) ? 0 : 1;
+  return ['sys', 'dia', 'hr', 'pulse', 'spo2', 'mood', 'severity', 'symptomCount', 'steps', 'activityMin', 'kcalBurned', 'carbs', 'kcalIn'].includes(k) ? 0 : 1;
 };
 
 type Window = '30d' | '90d' | '1y' | 'all' | 'custom';
@@ -135,6 +149,7 @@ function MetricPicker({ selected, onToggle, onClear, counts }: { selected: Metri
       { id: 'diabetes', title: t('labs.cat.diabetes'), keys: ['bs', ...labsIn('diabetes')] },
       { id: 'lipids', title: t('labs.cat.lipids'), keys: labsIn('lipids') },
       { id: 'mood', title: t('vital.mood'), keys: ['mood', 'severity', 'symptomCount', ...[...SYMPTOMS, ...custom].map((s) => `sym:${s}` as MetricKey)] },
+      { id: 'lifestyle', title: t('nav.lifestyle'), keys: LIFE_METRICS },
       ...LAB_CATEGORIES.filter((c) => c !== 'diabetes' && c !== 'lipids').map((c) => ({ id: c, title: t(`labs.cat.${c}` as TKey), keys: labsIn(c) })),
     ];
   }, [t, user.readings]);
@@ -203,7 +218,7 @@ function MetricPicker({ selected, onToggle, onClear, counts }: { selected: Metri
 }
 
 export function AnalysisPage() {
-  const { t, fmtDate } = useI18n();
+  const { t, fmtDate, lang } = useI18n();
   const user = useUser();
   const { settings } = useApp();
   const p = useChartPalette();
@@ -215,6 +230,8 @@ export function AnalysisPage() {
   const [customTo, setCustomTo] = useState(toLocalInput(new Date()));
   const [view, setView] = useState<'combined' | 'panels'>('panels');
   const [washout, setWashout] = useState(0);
+  const hasEvents = !!(user.appointments?.length || user.vaccines?.length);
+  const [showEvents, setShowEvents] = useState(true);
   const [showReport, setShowReport] = useState(false);
 
   const opts: MetricOptions = { bsContext, weightUnit: settings.weightUnit, glucoseUnit: settings.glucoseUnit, tempUnit: settings.tempUnit, labUnits: settings.labUnits };
@@ -256,6 +273,11 @@ export function AnalysisPage() {
     })),
   );
   meds.forEach((m) => m.stoppedAt && markers.push({ t: +new Date(m.stoppedAt), label: `${m.name} ${t('med.stopped')}`, color: m.color }));
+  // Appointments and vaccines as marks on the time line.
+  if (showEvents) {
+    for (const a of user.appointments ?? []) markers.push({ t: +new Date(a.at), label: `${APPT_EMOJI[a.type]} ${a.title || t(`care.type.${a.type}` as TKey)}`, color: '#7c3aed' });
+    for (const v of user.vaccines ?? []) markers.push({ t: +new Date(v.date), label: `💉 ${vaccineName(v.vaccine, lang.code, v.name)}`, color: '#7c3aed' });
+  }
 
   const series = useMemo(
     () => Object.fromEntries(metrics.map((k) => [k, metricSeries(user, k, opts).filter((pt) => pt.t >= from && pt.t <= to)])) as Record<MetricKey, { t: number; v: number }[]>,
@@ -350,6 +372,12 @@ export function AnalysisPage() {
               </div>
             ) : (
               <span className="faint">{t('med.empty')}</span>
+            )}
+            {hasEvents && (
+              <label className="check" style={{ marginTop: 6 }}>
+                <input type="checkbox" checked={showEvents} onChange={(e) => setShowEvents(e.target.checked)} />
+                {t('an.showEvents')}
+              </label>
             )}
           </div>
           <div className="row" style={{ gap: 16, alignItems: 'flex-end' }}>

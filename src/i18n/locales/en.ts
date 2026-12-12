@@ -1,7 +1,9 @@
+import enX from './x/en';
 import { CARD } from './card';
 
 const en = {
   ...CARD.en,
+  ...enX,
   'app.name': 'MedAnalytics',
   'app.tagline': 'Your vitals and medications, beautifully tracked',
 
