@@ -18,7 +18,7 @@ import { currentRegimen } from '../store/medication';
 import { uid } from '../utils';
 import { PageHead } from './VitalPages';
 import { doseText } from './Medications';
-import { EmptyState, toast } from './UI';
+import { EmptyState } from './UI';
 import { IconEdit, IconPlus, IconTrash, IconX } from './Icons';
 import './MedicalCard.css';
 
@@ -297,7 +297,6 @@ function CardEditor({ onDone }: { onDone: () => void }) {
 
   const save = () => {
     setCard(cleanCard(c));
-    toast(t('card.saved'));
     onDone();
   };
 
